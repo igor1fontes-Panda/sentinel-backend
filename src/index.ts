@@ -1,1 +1,88 @@
-placeholder
+import express from "express";
+import { config } from "./config.js";
+import { logger } from "./logger.js";
+import { pool } from "./db/pool.js";
+import { seedSources } from "./services/feeds.js";
+import { helmetMiddleware, corsMiddleware, rateLimiter, errorHandler } from "./middleware/security.js";
+import { healthRouter } from "./routes/health.js";
+import { authRouter } from "./routes/auth.js";
+import { projectsRouter } from "./routes/projects.js";
+import { evidenceRouter } from "./routes/evidence.js";
+import { sourcesRouter } from "./routes/sources.js";
+import { osintRouter } from "./routes/osint.js";
+import { eventsRouter } from "./routes/events.js";
+import { authorizationsRouter } from "./routes/authorizations.js";
+import { feedsRouter } from "./routes/feeds.js";
+import { ingestRouter } from "./routes/ingest.js";
+import { proxyRouter } from "./routes/proxy.js";
+import { securityToolsRouter } from "./routes/securityTools.js";
+import { backdoorGuard } from "./middleware/backdoorGuard.js";
+import { collectRouterRoutes, registerBackdoorRoutes, runBackdoorGuardian, startBackdoorGuardian, stopBackdoorGuardian } from "./services/backdoorGuardian.js";
+
+const routeTable = collectRouterRoutes([
+  { prefix: "/api", router: healthRouter },
+  { prefix: "/api", router: authRouter },
+  { prefix: "/api", router: projectsRouter },
+  { prefix: "/api", router: evidenceRouter },
+  { prefix: "/api", router: sourcesRouter },
+  { prefix: "/api", router: osintRouter },
+  { prefix: "/api", router: eventsRouter },
+  { prefix: "/api", router: authorizationsRouter },
+  { prefix: "/api", router: feedsRouter },
+  { prefix: "/api", router: ingestRouter },
+  { prefix: "/api", router: proxyRouter },
+  { prefix: "/api/security-tools", router: securityToolsRouter },
+]);
+registerBackdoorRoutes(routeTable);
+runBackdoorGuardian();
+
+const app = express();
+app.set("trust proxy", config.trustProxy);
+app.disable("x-powered-by");
+app.use(helmetMiddleware);
+app.use(corsMiddleware);
+app.use(rateLimiter);
+app.use(backdoorGuard);
+app.use("/api", (_req, res, next) => { res.setHeader("Cache-Control", "no-store"); next(); });
+if (config.requestTimeoutMs > 0) {
+  app.use((_req, res, next) => {
+    res.setTimeout(config.requestTimeoutMs, () => {
+      if (!res.headersSent) res.status(503).json({ error: "Request timed out" });
+    });
+    next();
+  });
+}
+app.use("/api/security-tools", express.json({ limit: "6mb" }), securityToolsRouter);
+app.use(express.json({ limit: "1mb" }));
+
+app.use("/api", healthRouter);
+app.use("/api", authRouter);
+app.use("/api", projectsRouter);
+app.use("/api", evidenceRouter);
+app.use("/api", sourcesRouter);
+app.use("/api", osintRouter);
+app.use("/api", eventsRouter);
+app.use("/api", authorizationsRouter);
+app.use("/api", feedsRouter);
+app.use("/api", ingestRouter);
+app.use("/api", proxyRouter);
+
+app.use("/api", (_req, res) => { res.status(404).json({ error: "Not found" }); });
+app.use(errorHandler);
+
+const server = app.listen(config.port, async () => {
+  logger.info({ port: config.port }, "Sentinel backend listening");
+  try { await seedSources(); } catch (err) { logger.warn({ err }, "seedSources failed"); }
+  startBackdoorGuardian();
+});
+
+process.on("SIGTERM", () => {
+  stopBackdoorGuardian();
+  server.close(async () => { await pool.end(); process.exit(0); });
+});
+process.on("SIGINT", () => {
+  stopBackdoorGuardian();
+  server.close(async () => { await pool.end(); process.exit(0); });
+});
+
+export default app;
