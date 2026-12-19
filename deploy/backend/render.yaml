@@ -9,8 +9,6 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
-      - key: PORT
-        value: "3000"
       - key: DATABASE_URL
         sync: false
       - key: JWT_SECRET
@@ -18,11 +16,11 @@ services:
       - key: CORS_ORIGINS
         sync: false
       - key: NMAP_BIN
-        value: /app/tools/bin/nmap
+        value: /usr/bin/nmap
       - key: TSHARK_BIN
-        value: /app/tools/bin/tshark
+        value: /usr/bin/tshark
       - key: CAPINFOS_BIN
-        value: /app/tools/bin/capinfos
+        value: /usr/bin/capinfos
       - key: NUCLEI_BIN
         value: /app/tools/bin/nuclei
       - key: SUBFINDER_BIN

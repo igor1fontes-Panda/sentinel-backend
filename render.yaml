@@ -1,0 +1,37 @@
+services:
+  - type: web
+    name: sentinel-atlas-backend
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: NMAP_BIN
+        value: /usr/bin/nmap
+      - key: TSHARK_BIN
+        value: /usr/bin/tshark
+      - key: CAPINFOS_BIN
+        value: /usr/bin/capinfos
+      - key: NUCLEI_BIN
+        value: /app/tools/bin/nuclei
+      - key: SUBFINDER_BIN
+        value: /app/tools/bin/subfinder
+      - key: HTTPX_BIN
+        value: /app/tools/bin/httpx
+      - key: TRIVY_BIN
+        value: /app/tools/bin/trivy
+      - key: SECURITY_TOOLS_ALLOWED_TARGETS
+        value: "127.0.0.1,::1"
+      - key: BACKDOOR_GUARDIAN_ENABLED
+        value: "true"
+      - key: BACKDOOR_GUARDIAN_INTERVAL_MIN
+        value: "30"
