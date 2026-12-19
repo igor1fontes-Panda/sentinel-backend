@@ -78,12 +78,10 @@ ENV TRIVY_BIN=/app/tools/bin/trivy
 
 EXPOSE 3000
 
-# Runtime environment variables (set from .env)
+# Runtime environment variables (set from .env at container start)
 ENV NODE_ENV=production
 ENV PORT=3000
 ENV LOG_LEVEL=info
-ENV DATABASE_URL=postgresql://neondb_owner:npg_49HFSyMbazLN@ep-spring-mouse-bek0u4md-pooler.c-9.us-east-2.aws.neon.tech/neondb?sslmode=require
-ENV JWT_SECRET=af46bee109c01b9a949954869569bed464a4fb64de17438a50c4d98f8723a19c
 ENV CORS_ORIGINS=https://sentinel-atlas-if.freebuff.site,https://sentinel-atlas-v2-nszzj3-preview.freebuff.site,http://localhost:3000
 ENV BACKDOOR_GUARDIAN_ENABLED=true
 ENV BACKDOOR_GUARDIAN_INTERVAL_MIN=30
