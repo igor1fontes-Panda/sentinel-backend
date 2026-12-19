@@ -16,8 +16,8 @@ export function isPrivateIp(ip: string): boolean {
   if (net.isIP(ip) === 6) {
     const lower = ip.toLowerCase();
     if (lower === "::1" || lower === "::") return true;
-    if (lower.startsWith("fc") || lower.startsWith("fd")) return true;
-    if (lower.startsWith("fe80")) return true;
+    if (lower.startsWith("fc") || lower.startsWith("fd")) return true; // ULA
+    if (lower.startsWith("fe80")) return true; // link-local
     return false;
   }
   return false;
@@ -25,25 +25,43 @@ export function isPrivateIp(ip: string): boolean {
 
 export async function isSafeUrl(raw: string): Promise<{ safe: boolean; reason?: string }> {
   let url: URL;
-  try { url = new URL(raw); } catch { return { safe: false, reason: "Invalid URL" }; }
-  if (url.protocol !== "http:" && url.protocol !== "https:") return { safe: false, reason: "Unsupported protocol" };
+  try {
+    url = new URL(raw);
+  } catch {
+    return { safe: false, reason: "Invalid URL" };
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    return { safe: false, reason: "Unsupported protocol" };
+  }
   const host = url.hostname;
   if (!host) return { safe: false, reason: "Missing host" };
-  if (host === "localhost" || host.endsWith(".localhost")) return { safe: false, reason: "Localhost not allowed" };
+  if (host === "localhost" || host.endsWith(".localhost")) {
+    return { safe: false, reason: "Localhost not allowed" };
+  }
+  // Resolve and check IP
   try {
     const addrs = await dns.lookup(host, { all: true });
     for (const a of addrs) {
-      if (isPrivateIp(a.address)) return { safe: false, reason: "Resolves to private IP" };
+      if (isPrivateIp(a.address)) {
+        return { safe: false, reason: "Resolves to private IP" };
+      }
     }
-  } catch { return { safe: false, reason: "DNS resolution failed" }; }
+  } catch {
+    return { safe: false, reason: "DNS resolution failed" };
+  }
   return { safe: true };
 }
 
 export async function safeFetch(url: string, init?: RequestInit, timeoutMs = 15000): Promise<Response> {
   const check = await isSafeUrl(url);
-  if (!check.safe) throw new Error(`SSRF blocked: ${check.reason}`);
+  if (!check.safe) {
+    throw new Error(`SSRF blocked: ${check.reason}`);
+  }
   const controller = new AbortController();
   const t = setTimeout(() => controller.abort(), timeoutMs);
-  try { return await fetch(url, { ...init, signal: controller.signal }); }
-  finally { clearTimeout(t); }
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(t);
+  }
 }
