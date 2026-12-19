@@ -28,13 +28,28 @@ osintRouter.get("/osint", async (req, res, next) => {
 
 osintRouter.post("/osint", requireAuth, async (req, res, next) => {
   try {
-    const schema = z.object({ kind: kindEnum, target: z.string().min(1).max(500), result: z.record(z.unknown()), expiresAt: z.string().datetime().optional() });
+    const schema = z.object({
+      kind: kindEnum,
+      target: z.string().min(1).max(500),
+      result: z.record(z.unknown()),
+      expiresAt: z.string().datetime().optional(),
+    });
     const body = schema.parse(req.body);
-    const r = await pool.query(`INSERT INTO osint_results (kind, target, result, expires_at) VALUES ($1,$2,$3,$4) ON CONFLICT (kind, target) DO UPDATE SET result=$3, fetched_at=now(), expires_at=$4 RETURNING id, kind, target, result, fetched_at, expires_at`, [body.kind, body.target, body.result, body.expiresAt ?? null]);
+    const r = await pool.query(
+      `INSERT INTO osint_results (kind, target, result, expires_at)
+       VALUES ($1,$2,$3,$4)
+       ON CONFLICT (kind, target) DO UPDATE SET result=$3, fetched_at=now(), expires_at=$4
+       RETURNING id, kind, target, result, fetched_at, expires_at`,
+      [body.kind, body.target, body.result, body.expiresAt ?? null],
+    );
     res.status(201).json({ result: r.rows[0] });
-  } catch (err) { if (err instanceof z.ZodError) { res.status(400).json({ error: "Invalid input", details: err.errors }); return; } next(err); }
+  } catch (err) {
+    if (err instanceof z.ZodError) { res.status(400).json({ error: "Invalid input", details: err.errors }); return; }
+    next(err);
+  }
 });
 
+// IP lookup
 osintRouter.post("/osint/ip", requireAuth, async (req, res, next) => {
   try {
     const schema = z.object({ ip: z.string().min(1) });
@@ -44,21 +59,43 @@ osintRouter.post("/osint/ip", requireAuth, async (req, res, next) => {
     const data = await r.json();
     await cache("ip", ip, data);
     res.json({ ip, data });
-  } catch (err) { if (err instanceof z.ZodError) { res.status(400).json({ error: "Invalid input", details: err.errors }); return; } res.status(502).json({ error: err instanceof Error ? err.message : "Lookup failed" }); }
+  } catch (err) {
+    if (err instanceof z.ZodError) { res.status(400).json({ error: "Invalid input", details: err.errors }); return; }
+    res.status(502).json({ error: err instanceof Error ? err.message : "Lookup failed" });
+  }
 });
 
+// Domain: DNS records
 osintRouter.post("/osint/domain", requireAuth, async (req, res, next) => {
   try {
     const schema = z.object({ domain: z.string().min(1) });
     const { domain } = schema.parse(req.body);
-    const [a, aaaa, mx, ns, txt, cname] = await Promise.allSettled([dns.resolve4(domain), dns.resolve6(domain), dns.resolveMx(domain), dns.resolveNs(domain), dns.resolveTxt(domain), dns.resolveCname(domain)]);
-    const result = { a: a.status === "fulfilled" ? a.value : [], aaaa: aaaa.status === "fulfilled" ? aaaa.value : [], mx: mx.status === "fulfilled" ? mx.value : [], ns: ns.status === "fulfilled" ? ns.value : [], txt: txt.status === "fulfilled" ? txt.value : [], cname: cname.status === "fulfilled" ? cname.value : [] };
+    const [a, aaaa, mx, ns, txt, cname] = await Promise.allSettled([
+      dns.resolve4(domain),
+      dns.resolve6(domain),
+      dns.resolveMx(domain),
+      dns.resolveNs(domain),
+      dns.resolveTxt(domain),
+      dns.resolveCname(domain),
+    ]);
+    const result = {
+      a: a.status === "fulfilled" ? a.value : [],
+      aaaa: aaaa.status === "fulfilled" ? aaaa.value : [],
+      mx: mx.status === "fulfilled" ? mx.value : [],
+      ns: ns.status === "fulfilled" ? ns.value : [],
+      txt: txt.status === "fulfilled" ? txt.value : [],
+      cname: cname.status === "fulfilled" ? cname.value : [],
+    };
     await cache("domain", domain, result);
     res.json({ domain, data: result });
-  } catch (err) { if (err instanceof z.ZodError) { res.status(400).json({ error: "Invalid input", details: err.errors }); return; } res.status(502).json({ error: err instanceof Error ? err.message : "Lookup failed" }); }
+  } catch (err) {
+    if (err instanceof z.ZodError) { res.status(400).json({ error: "Invalid input", details: err.errors }); return; }
+    res.status(502).json({ error: err instanceof Error ? err.message : "Lookup failed" });
+  }
 });
 
-osintRouter.post("/osint/url", requireAuth, async (req, res) => {
+// URL: headers (SSRF-guarded)
+osintRouter.post("/osint/url", requireAuth, async (req, res, next) => {
   try {
     const schema = z.object({ url: z.string().url() });
     const { url } = schema.parse(req.body);
@@ -70,10 +107,14 @@ osintRouter.post("/osint/url", requireAuth, async (req, res) => {
     const result = { status: r.status, headers };
     await cache("url", url, result);
     res.json({ url, data: result });
-  } catch (err) { if (err instanceof z.ZodError) { res.status(400).json({ error: "Invalid input", details: err.errors }); return; } res.status(502).json({ error: err instanceof Error ? err.message : "Fetch failed" }); }
+  } catch (err) {
+    if (err instanceof z.ZodError) { res.status(400).json({ error: "Invalid input", details: err.errors }); return; }
+    res.status(502).json({ error: err instanceof Error ? err.message : "Fetch failed" });
+  }
 });
 
-osintRouter.post("/osint/ssl", requireAuth, async (req, res) => {
+// SSL/TLS cert
+osintRouter.post("/osint/ssl", requireAuth, async (req, res, next) => {
   try {
     const schema = z.object({ host: z.string().min(1), port: z.number().int().min(1).max(65535).optional() });
     const { host, port } = schema.parse(req.body);
@@ -82,7 +123,15 @@ osintRouter.post("/osint/ssl", requireAuth, async (req, res) => {
     const cert = await new Promise<Record<string, unknown>>((resolve, reject) => {
       const socket = tls.connect({ host, port: port ?? 443, servername: host, timeout: 10000 }, () => {
         const c = socket.getPeerCertificate(true);
-        resolve({ subject: c.subject, issuer: c.issuer, valid_from: c.valid_from, valid_to: c.valid_to, fingerprint256: c.fingerprint256, serialNumber: c.serialNumber, altNames: (c as { subjectaltname?: string }).subjectaltname });
+        resolve({
+          subject: c.subject,
+          issuer: c.issuer,
+          valid_from: c.valid_from,
+          valid_to: c.valid_to,
+          fingerprint256: c.fingerprint256,
+          serialNumber: c.serialNumber,
+          altNames: (c as { subjectaltname?: string }).subjectaltname,
+        });
         socket.end();
       });
       socket.on("error", reject);
@@ -90,10 +139,14 @@ osintRouter.post("/osint/ssl", requireAuth, async (req, res) => {
     });
     await cache("ssl", `${host}:${port ?? 443}`, cert);
     res.json({ host, port: port ?? 443, data: cert });
-  } catch (err) { if (err instanceof z.ZodError) { res.status(400).json({ error: "Invalid input", details: err.errors }); return; } res.status(502).json({ error: err instanceof Error ? err.message : "TLS failed" }); }
+  } catch (err) {
+    if (err instanceof z.ZodError) { res.status(400).json({ error: "Invalid input", details: err.errors }); return; }
+    res.status(502).json({ error: err instanceof Error ? err.message : "TLS failed" });
+  }
 });
 
-osintRouter.post("/osint/email", requireAuth, async (req, res) => {
+// Email: format + MX
+osintRouter.post("/osint/email", requireAuth, async (req, res, next) => {
   try {
     const schema = z.object({ email: z.string().email() });
     const { email } = schema.parse(req.body);
@@ -103,9 +156,20 @@ osintRouter.post("/osint/email", requireAuth, async (req, res) => {
     const result = { email, domain, mx, formatValid: true };
     await cache("email", email, result);
     res.json({ data: result });
-  } catch (err) { if (err instanceof z.ZodError) { res.status(400).json({ error: "Invalid input", details: err.errors }); return; } res.status(502).json({ error: err instanceof Error ? err.message : "Lookup failed" }); }
+  } catch (err) {
+    if (err instanceof z.ZodError) { res.status(400).json({ error: "Invalid input", details: err.errors }); return; }
+    res.status(502).json({ error: err instanceof Error ? err.message : "Lookup failed" });
+  }
 });
 
 async function cache(kind: string, target: string, result: unknown) {
-  try { await pool.query(`INSERT INTO osint_results (kind, target, result) VALUES ($1,$2,$3) ON CONFLICT (kind, target) DO UPDATE SET result=$3, fetched_at=now()`, [kind, target, result]); } catch { }
+  try {
+    await pool.query(
+      `INSERT INTO osint_results (kind, target, result) VALUES ($1,$2,$3)
+       ON CONFLICT (kind, target) DO UPDATE SET result=$3, fetched_at=now()`,
+      [kind, target, result],
+    );
+  } catch {
+    // DB may be unavailable
+  }
 }
