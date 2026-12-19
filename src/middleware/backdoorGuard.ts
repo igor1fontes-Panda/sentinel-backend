@@ -7,6 +7,10 @@ const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 const BLOCKED_PATHS = /^\/(?:\.env|\.git|server-status|actuator|phpmyadmin|wp-admin|wp-login|_profiler|console)(?:\/|$)/i;
 const LOCK_EXEMPT = new Set(["POST /api/security-tools/guardian/scan"]);
 
+// Default-deny guard for the API:
+// - blocks odd HTTP methods and common backdoor probe paths
+// - any API write needs a JWT unless it is login or register
+// - security tool run routes stay locked while a Backdoor Guardian critical check fails
 export function backdoorGuard(req: Request, res: Response, next: NextFunction) {
   if (!ALLOWED_METHODS.has(req.method)) {
     res.status(405).json({ error: "Method not allowed" });
@@ -24,7 +28,9 @@ export function backdoorGuard(req: Request, res: Response, next: NextFunction) {
   if (req.path.startsWith("/api/") && isWrite && !isPublicWriteRoute(req.method, req.path)) {
     requireAuth(req, res, () => {
       if (lockedAndBlocked) {
-        res.status(503).json({ error: "Backdoor Guardian lock is active. Fix the critical checks before running tools." });
+        res.status(503).json({
+          error: "Backdoor Guardian lock is active. Fix the critical checks before running tools.",
+        });
         return;
       }
       next();
@@ -32,12 +38,18 @@ export function backdoorGuard(req: Request, res: Response, next: NextFunction) {
     return;
   }
   if (lockedAndBlocked) {
-    res.status(503).json({ error: "Backdoor Guardian lock is active. Fix the critical checks before running tools." });
+    res.status(503).json({
+      error: "Backdoor Guardian lock is active. Fix the critical checks before running tools.",
+    });
     return;
   }
   next();
 }
 
 function locked(): boolean {
-  try { return isBackdoorLocked(); } catch { return false; }
+  try {
+    return isBackdoorLocked();
+  } catch {
+    return false;
+  }
 }

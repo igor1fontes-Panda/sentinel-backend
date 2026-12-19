@@ -3,7 +3,12 @@ import { config } from "./config.js";
 import { logger } from "./logger.js";
 import { pool } from "./db/pool.js";
 import { seedSources } from "./services/feeds.js";
-import { helmetMiddleware, corsMiddleware, rateLimiter, errorHandler } from "./middleware/security.js";
+import {
+  helmetMiddleware,
+  corsMiddleware,
+  rateLimiter,
+  errorHandler,
+} from "./middleware/security.js";
 import { healthRouter } from "./routes/health.js";
 import { authRouter } from "./routes/auth.js";
 import { projectsRouter } from "./routes/projects.js";
@@ -17,8 +22,15 @@ import { ingestRouter } from "./routes/ingest.js";
 import { proxyRouter } from "./routes/proxy.js";
 import { securityToolsRouter } from "./routes/securityTools.js";
 import { backdoorGuard } from "./middleware/backdoorGuard.js";
-import { collectRouterRoutes, registerBackdoorRoutes, runBackdoorGuardian, startBackdoorGuardian, stopBackdoorGuardian } from "./services/backdoorGuardian.js";
+import {
+  collectRouterRoutes,
+  registerBackdoorRoutes,
+  runBackdoorGuardian,
+  startBackdoorGuardian,
+  stopBackdoorGuardian,
+} from "./services/backdoorGuardian.js";
 
+// Build the real route table before serving traffic so the Backdoor Guardian can check it.
 const routeTable = collectRouterRoutes([
   { prefix: "/api", router: healthRouter },
   { prefix: "/api", router: authRouter },
@@ -42,8 +54,11 @@ app.disable("x-powered-by");
 app.use(helmetMiddleware);
 app.use(corsMiddleware);
 app.use(rateLimiter);
+// Default-deny guard: blocks odd methods, probe paths, open API writes and locked tool runs.
 app.use(backdoorGuard);
+// Keep API responses out of shared caches.
 app.use("/api", (_req, res, next) => { res.setHeader("Cache-Control", "no-store"); next(); });
+// Stop slow requests from holding connections open.
 if (config.requestTimeoutMs > 0) {
   app.use((_req, res, next) => {
     res.setTimeout(config.requestTimeoutMs, () => {
@@ -52,6 +67,7 @@ if (config.requestTimeoutMs > 0) {
     next();
   });
 }
+// Security tools accept small file uploads. Mount their parser before the global 1 MB parser.
 app.use("/api/security-tools", express.json({ limit: "6mb" }), securityToolsRouter);
 app.use(express.json({ limit: "1mb" }));
 
@@ -72,17 +88,27 @@ app.use(errorHandler);
 
 const server = app.listen(config.port, async () => {
   logger.info({ port: config.port }, "Sentinel backend listening");
-  try { await seedSources(); } catch (err) { logger.warn({ err }, "seedSources failed"); }
+  try {
+    await seedSources();
+  } catch (err) {
+    logger.warn({ err }, "seedSources failed");
+  }
   startBackdoorGuardian();
 });
 
 process.on("SIGTERM", () => {
   stopBackdoorGuardian();
-  server.close(async () => { await pool.end(); process.exit(0); });
+  server.close(async () => {
+    await pool.end();
+    process.exit(0);
+  });
 });
 process.on("SIGINT", () => {
   stopBackdoorGuardian();
-  server.close(async () => { await pool.end(); process.exit(0); });
+  server.close(async () => {
+    await pool.end();
+    process.exit(0);
+  });
 });
 
 export default app;

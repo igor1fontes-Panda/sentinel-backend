@@ -5,7 +5,10 @@ export const config = {
   port: Number(process.env.PORT ?? 3000),
   logLevel: process.env.LOG_LEVEL ?? "info",
   databaseUrl: process.env.DATABASE_URL ?? "",
-  corsOrigins: (process.env.CORS_ORIGINS ?? "http://localhost:3000").split(",").map((s) => s.trim()).filter(Boolean),
+  corsOrigins: (process.env.CORS_ORIGINS ?? "http://localhost:3000")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean),
   rateLimitWindowMs: Number(process.env.RATE_LIMIT_WINDOW_MS ?? 60000),
   rateLimitMax: Number(process.env.RATE_LIMIT_MAX ?? 120),
   jwtSecret: process.env.JWT_SECRET ?? "change-me-in-production",
@@ -14,7 +17,10 @@ export const config = {
   googleClientSecret: process.env.GOOGLE_CLIENT_SECRET ?? "",
   googleRedirectUri: process.env.GOOGLE_REDIRECT_URI ?? "",
   securityTools: {
-    allowedTargets: (process.env.SECURITY_TOOLS_ALLOWED_TARGETS ?? "127.0.0.1,::1").split(",").map((s) => s.trim()).filter(Boolean),
+    allowedTargets: (process.env.SECURITY_TOOLS_ALLOWED_TARGETS ?? "127.0.0.1,::1")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean),
     maxUploadBytes: Number(process.env.SECURITY_TOOLS_MAX_UPLOAD_BYTES ?? 4 * 1024 * 1024),
     ghidraHome: process.env.GHIDRA_HOME ?? "",
     nucleiBin: process.env.NUCLEI_BIN ?? "",
