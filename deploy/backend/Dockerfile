@@ -78,5 +78,14 @@ ENV TRIVY_BIN=/app/tools/bin/trivy
 
 EXPOSE 3000
 
-# Apply the repeat-safe schema first, then start the API.
-CMD ["sh", "-c", "node dist/db/migrate.js && node dist/index.js"]
+# Runtime environment variables (set from .env at container start)
+ENV NODE_ENV=production
+ENV PORT=3000
+ENV LOG_LEVEL=info
+ENV CORS_ORIGINS=https://sentinel-atlas-if.freebuff.site,https://sentinel-atlas-v2-nszzj3-preview.freebuff.site,http://localhost:3000
+ENV BACKDOOR_GUARDIAN_ENABLED=true
+ENV BACKDOOR_GUARDIAN_INTERVAL_MIN=30
+
+# Start the API server (migration runs on first start via entrypoint)
+ENTRYPOINT ["sh", "-c", "node dist/db/migrate.js && node dist/index.js"]
+CMD ["node", "dist/index.js"]
