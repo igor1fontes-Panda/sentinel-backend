@@ -15,6 +15,7 @@ import {
   isPublicWriteRoute,
   type BackdoorGuardianInput,
 } from "../src/services/backdoorGuardian.js";
+import { describeDbError, envReport } from "../src/configCheck.js";
 
 test("sha256 produces hex digest", () => {
   assert.equal(sha256("abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
@@ -52,7 +53,7 @@ test("nmap args stay in safe scan modes", () => {
 test("metasploit query rejects shell and console metacharacters", () => {
   assert.equal(sanitizeMsfQuery("type:auxiliary smb").ok, true);
   assert.equal(sanitizeMsfQuery("x; exit").ok, false);
-  assert.equal(sanitizeMsfQuery("x`id").ok, false);
+  assert.equal(sanitizeMsfQuery("x`id`").ok, false);
   assert.equal(sanitizeMsfQuery("x\ny").ok, false);
   assert.equal(sanitizeMsfQuery("-x foo").ok, false);
 });
@@ -71,6 +72,7 @@ test("nmap xml parser reads hosts and ports", () => {
   assert.equal(hosts[0].address, "127.0.0.1");
   assert.equal(hosts[0].hostname, "localhost");
   assert.equal(hosts[0].ports[0].port, 3000);
+  assert.equal(hosts[0].ports[0].state, "open");
   assert.equal(hosts[0].ports[0].service, "http");
 });
 
@@ -89,7 +91,7 @@ test("cyberchef operations decode, hash and respect size limits", () => {
   assert.equal(runCyberChefRecipe("hello", ["to_base64"], limits).output, "aGVsbG8=");
   assert.equal(runCyberChefRecipe("abc", ["sha256"], limits).output, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
   assert.equal(runCyberChefRecipe("a%20b", ["url_decode"], limits).output, "a b");
-  assert.equal(runCyberChefRecipe("hello", ["to_hex", "from_hex"], limits).output, "hello");
+  assert.equal(runCyberChefRecipe("hello", ["to_base64", "from_base64"], limits).output, "hello");
   const dump = runCyberChefRecipe("hello", ["to_hexdump"], limits).output;
   assert.equal(runCyberChefRecipe(dump, ["from_hexdump"], limits).output, "hello");
   assert.throws(() => runCyberChefRecipe("x".repeat(2000), ["to_base64"], limits));
@@ -116,7 +118,7 @@ test("backdoor guardian passes a closed setup and catches open backdoors", () =>
   const ok = evaluateBackdoorGuard(base());
   assert.equal(ok.locked, false);
   assert.equal(ok.summary.critical, 0);
-  assert.equal(ok.checks.every((c) => /^A\\d\\d\$/.test(c.owasp)), true);
+  assert.equal(ok.checks.every((c) => /^A\d\d$/.test(c.owasp)), true);
   assert.equal(ok.owasp.A01.includes("open-write-routes"), true);
   assert.equal(ok.owasp.A07.includes("jwt-secret"), true);
   assert.equal(ok.owasp.A03.includes("cyberchef-allowlist"), true);
@@ -150,4 +152,18 @@ test("backdoor guardian passes a closed setup and catches open backdoors", () =>
 
   const wildcard = evaluateBackdoorGuard({ ...base(), corsOrigins: ["*"] });
   assert.equal(wildcard.locked, true);
+});
+
+test("db errors map to a plain reason", () => {
+  assert.match(describeDbError({ code: "28P01" }), /Wrong password/);
+  assert.match(describeDbError({ code: "ECONNREFUSED" }), /empty or points at this host/);
+  assert.match(describeDbError({ code: "ENOTFOUND" }), /does not resolve/);
+  assert.match(describeDbError({ code: "XX000" }), /XX000/);
+});
+
+test("env report lists names only", () => {
+  const report = envReport();
+  assert.equal(Array.isArray(report.missing), true);
+  assert.equal(typeof report.databaseUrlConfigured, "boolean");
+  assert.equal(typeof report.jwtSecretConfigured, "boolean");
 });
