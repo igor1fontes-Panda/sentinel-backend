@@ -22,6 +22,8 @@ import { ingestRouter } from "./routes/ingest.js";
 import { proxyRouter } from "./routes/proxy.js";
 import { securityToolsRouter } from "./routes/securityTools.js";
 import { backdoorGuard } from "./middleware/backdoorGuard.js";
+import { deerFlowRouter } from "./routes/deerFlow.js";
+import { describeDbError, logEnvReport } from "./configCheck.js";
 import {
   collectRouterRoutes,
   registerBackdoorRoutes,
@@ -43,7 +45,8 @@ const routeTable = collectRouterRoutes([
   { prefix: "/api", router: feedsRouter },
   { prefix: "/api", router: ingestRouter },
   { prefix: "/api", router: proxyRouter },
-  { prefix: "/api/security-tools", router: securityToolsRouter },
+  { prefix: "/api", router: securityToolsRouter },
+  { prefix: "/api/deer-flow", router: deerFlowRouter },
 ]);
 registerBackdoorRoutes(routeTable);
 runBackdoorGuardian();
@@ -82,16 +85,18 @@ app.use("/api", authorizationsRouter);
 app.use("/api", feedsRouter);
 app.use("/api", ingestRouter);
 app.use("/api", proxyRouter);
+app.use("/api/deer-flow", deerFlowRouter);
 
 app.use("/api", (_req, res) => { res.status(404).json({ error: "Not found" }); });
 app.use(errorHandler);
 
 const server = app.listen(config.port, async () => {
   logger.info({ port: config.port }, "Sentinel backend listening");
+  logEnvReport();
   try {
     await seedSources();
   } catch (err) {
-    logger.warn({ err }, "seedSources failed");
+    logger.warn({ reason: describeDbError(err) }, "seedSources failed");
   }
   startBackdoorGuardian();
 });
