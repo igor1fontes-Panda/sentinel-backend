@@ -23,11 +23,21 @@ test("listRufloAgents computes status from real checks", async () => {
   const agents = await listRufloAgents(true);
   assert.equal(agents.length, 9);
   const names = agents.map((a) => a.name);
-  for (const n of ["FeedBot", "OSINTBot", "EvidenceBot", "GuardianBot", "AwarenessBot", "ManagerBot"]) {
+  for (const n of [
+    "FeedBot",
+    "OSINTBot",
+    "EvidenceBot",
+    "GuardianBot",
+    "AwarenessBot",
+    "ManagerBot",
+  ]) {
     assert.ok(names.includes(n), `missing ${n}`);
   }
   for (const a of agents) {
-    assert.ok(["ready", "degraded", "offline"].includes(a.status), `bad status ${a.status}`);
+    assert.ok(
+      ["ready", "degraded", "offline"].includes(a.status),
+      `bad status ${a.status}`,
+    );
   }
 });
 
@@ -57,7 +67,9 @@ test("runRufloSwarm refreshes the agent cache", async () => {
 });
 
 test("ruflo routes are registered with correct auth", () => {
-  const routes = collectRouterRoutes([{ prefix: "/api", router: programmingRouter }]);
+  const routes = collectRouterRoutes([
+    { prefix: "/api", router: programmingRouter },
+  ]);
   const status = routes.find((r) => r.path === "/api/programming/ruflo/status");
   const agents = routes.find((r) => r.path === "/api/programming/ruflo/agents");
   const run = routes.find((r) => r.path === "/api/programming/ruflo/run");
