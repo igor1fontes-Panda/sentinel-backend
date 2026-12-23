@@ -11,7 +11,7 @@
     "start": "node dist/index.js",
     "migrate": "tsx src/db/migrate.ts",
     "doctor": "tsx src/tools/doctor.ts",
-    "test": "node --test --import tsx tests/smoke.test.ts tests/security.test.ts",
+    "test": "node --test --import tsx tests/smoke.test.ts tests/security.test.ts tests/ruflo.test.ts",
     "live-check": "tsx src/tools/liveCheck.ts",
     "life-check": "tsx src/tools/lifeCheck.ts",
     "deploy": "node tools/deploy.mjs",
@@ -21,10 +21,16 @@
     "temporal:server": "node temporal/server.mjs",
     "temporal:worker": "tsx temporal/worker.mjs",
     "temporal:start": "tsx temporal/starter.mjs",
-    "temporal:test": "node temporal/check.mjs"
+    "temporal:test": "node temporal/check.mjs",
+    "lint": "prettier --check \"src/services/rufloBuild.ts\" \"src/routes/programming.ts\" \"tests/ruflo.test.ts\"",
+    "lint:all": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\""
   },
   "dependencies": {
     "@neon/config": "^1.16.0",
+    "@temporalio/client": "1.26.0",
+    "@temporalio/envconfig": "1.26.0",
+    "@temporalio/worker": "1.26.0",
+    "@temporalio/workflow": "1.26.0",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
@@ -35,21 +41,18 @@
     "pg": "^8.13.0",
     "pino": "^9.4.0",
     "pino-http": "^10.3.0",
-    "zod": "^4.6.7",
-    "@temporalio/client": "1.26.0",
-    "@temporalio/envconfig": "1.26.0",
-    "@temporalio/worker": "1.26.0",
-    "@temporalio/workflow": "1.26.0"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@temporalio/testing": "1.26.0",
     "@types/bcryptjs": "^2.4.6",
     "@types/cors": "^2.8.17",
     "@types/express": "^4.17.21",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^22.0.0",
     "@types/pg": "^8.11.0",
+    "prettier": "^3.10.3",
     "tsx": "^4.19.0",
-    "typescript": "^5.6.0",
-    "@temporalio/testing": "1.26.0"
+    "typescript": "^5.6.0"
   }
 }
