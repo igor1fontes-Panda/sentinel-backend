@@ -1,3 +1,5 @@
 10015	IGNORE	The API sets Cache-Control: no-store on purpose
+10049	IGNORE	Informational cache-control hint; all responses set Cache-Control: no-store
 10096	IGNORE	The health check returns an ISO timestamp on purpose
 10109	IGNORE	Backend API only, there is no single-page app here
+90005	IGNORE	Sec-Fetch-* headers are sent by the browser; the server cannot add them
