@@ -2,6 +2,10 @@
 // Run: npm run life-check -- <base-url>
 // Default URL: SENTINEL_LIVE_URL, then the Render URL.
 // Exit code 0 means: /api/health answers, db is true, and search returns results.
+//
+// Database check. Give a postgres URL to test a database directly:
+// Run: npm run life-check -- <DATABASE_URL>
+// Exit code 0 means: the URL connects and the database answers a query.
 
 const DEFAULT_URL = "https://sentinel-atlas-nedn.onrender.com";
 const base = (process.argv[2] || process.env.SENTINEL_LIVE_URL || DEFAULT_URL).replace(/\/+$/, "");
@@ -26,6 +30,50 @@ type Search = {
 };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// A postgres URL means a database check, not a server check.
+const isDbUrl = (value: string) => /^postgres(ql)?:\/\//i.test(value);
+
+function dbTarget(url: string): string {
+  try {
+    const u = new URL(url);
+    return u.hostname + (u.port ? ":" + u.port : "") + u.pathname;
+  } catch {
+    return "unparsable URL";
+  }
+}
+
+// Check a database URL directly with the same driver the server uses.
+async function checkDatabase(url: string): Promise<boolean> {
+  console.log("DB CHECK " + dbTarget(url));
+  const { Pool } = await import("pg");
+  const pool = new Pool({
+    connectionString: url,
+    max: 1,
+    connectionTimeoutMillis: 15000,
+    query_timeout: 15000,
+  });
+  try {
+    const one = await pool.query("SELECT 1 AS ok");
+    console.log("connect ok rows=" + one.rowCount);
+    const tables = await pool.query<{ n: string }>(
+      "SELECT count(*)::text AS n FROM information_schema.tables WHERE table_schema='public'",
+    );
+    console.log("public tables=" + (tables.rows[0]?.n ?? "?"));
+    console.log("DB CHECK PASSED");
+    return true;
+  } catch (err) {
+    const e = err as { code?: string; message?: string };
+    console.log("FAIL db code=" + (e.code ?? "?") + " error=" + (e.message ?? String(err)));
+    if (e.code === "28P01") console.log("Fix: the password is wrong. Copy the current URL from Neon.");
+    if (e.code === "ENOTFOUND" || /ENOTFOUND/.test(e.message ?? ""))
+      console.log("Fix: the host does not exist. Use the host of the live Neon project.");
+    console.log("DB CHECK FAILED");
+    return false;
+  } finally {
+    await pool.end().catch(() => undefined);
+  }
+}
 
 async function getJson<T>(path: string): Promise<{ code: number; body: T | null; error?: string }> {
   const url = base + path;
@@ -98,6 +146,9 @@ async function checkOnce(): Promise<boolean> {
 }
 
 const run = async () => {
+  if (isDbUrl(base)) {
+    process.exit((await checkDatabase(base)) ? 0 : 1);
+  }
   for (let i = 1; i <= attempts; i++) {
     if (i > 1) console.log("retry " + i + "/" + attempts);
     if (await checkOnce()) {

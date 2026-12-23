@@ -19,17 +19,22 @@ Facts for this service:
 ## 1. Before you deploy
 
 1. `npm install && npm run build && npm test` — all must exit 0.
-2. Start the local build with `npm start`, then run
+2. Run the life check on the local build: start `npm start`, then
    `npm run life-check -- http://127.0.0.1:3000`. It must print
    `LIFE CHECK PASSED`.
 3. Check the database you are about to use:
 
    ```bash
-   npm run life-check -- <DATABASE_URL>
+   npm run life-check -- "<DATABASE_URL>"
    ```
 
-   The tool prints `db:true` only when the URL connects. A URL with a rotated
-   password answers `28P01` and must not be deployed.
+   A database URL makes the tool run the database check (not the server check).
+   It prints `DB CHECK PASSED` and the table count only when the URL connects.
+   A URL with a rotated password answers `28P01` and must not be deployed.
+
+   The tool picks the mode from the argument: a `postgres://` or
+   `postgresql://` URL means the database check; any other URL means the
+   server check (`/api/health` plus search).
 
 ## 2. Set the env vars (Render dashboard)
 
