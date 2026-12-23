@@ -189,12 +189,13 @@ programmingRouter.get("/programming/tutorial/:slug", limiter, (req, res) => {
 });
 
 // Ruflo-style build module: agent registry, swarm run, consensus vote.
-programmingRouter.get("/programming/ruflo/status", limiter, (_req, res) => {
-  res.json(rufloBuildStatus());
+programmingRouter.get("/programming/ruflo/status", limiter, async (_req, res) => {
+  res.json(await rufloBuildStatus());
 });
 
-programmingRouter.get("/programming/ruflo/agents", limiter, (_req, res) => {
-  res.json({ count: listRufloAgents().length, agents: listRufloAgents() });
+programmingRouter.get("/programming/ruflo/agents", limiter, async (_req, res) => {
+  const agents = await listRufloAgents();
+  res.json({ count: agents.length, agents });
 });
 
 programmingRouter.post("/programming/ruflo/run", limiter, requireAuth, requireRole("admin", "analyst"), async (_req, res) => {
