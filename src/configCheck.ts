@@ -43,6 +43,38 @@ export function logEnvReport(): EnvReport {
   return report;
 }
 
+// One plain block of lines a person can act on. Used when the container cannot start.
+export function startupHelp(reason: string, report: EnvReport, strict: boolean): string[] {
+  const lines = [
+    "STARTUP FAILED: the database migration did not run, so some features are off.",
+    "Reason: " + reason,
+  ];
+  if (report.missing.length) {
+    lines.push(
+      "Not set: " +
+        report.missing.join(", ") +
+        ". Add them in Render: dashboard -> sentinel-atlas -> Environment.",
+    );
+  }
+  lines.push(
+    "DATABASE_URL must point at the live Neon host (the one that works in the local .env) and end with sslmode=verify-full. Use the current neondb_owner password.",
+  );
+  lines.push(
+    "Check the value from this machine with: npm run life-check -- <database-url>",
+  );
+  if (strict) {
+    lines.push(
+      "MIGRATE_STRICT is on, so the container stops now. Set MIGRATE_STRICT=false to keep the API up; /api/health then shows db:false.",
+    );
+  } else {
+    lines.push(
+      "The API starts without a migration. /api/health shows db:false until the database works.",
+    );
+  }
+  lines.push("Steps: docs/DEPLOY_RUNBOOK.md. Automated check: npm run deploy.");
+  return lines;
+}
+
 // A stale or wrong DATABASE_URL shows up as an auth or DNS error. Say which one.
 export function describeDbError(err: unknown): string {
   const code = (err as { code?: string })?.code;
