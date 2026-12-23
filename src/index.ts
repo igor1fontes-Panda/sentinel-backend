@@ -2,7 +2,7 @@ import express from "express";
 import { config } from "./config.js";
 import { logger } from "./logger.js";
 import { pool } from "./db/pool.js";
-import { seedSources } from "./services/feeds.js";
+import { seedSources, startFeedScheduler } from "./services/feeds.js";
 import {
   helmetMiddleware,
   corsMiddleware,
@@ -126,6 +126,7 @@ const server = app.listen(config.port, async () => {
   } catch (err) {
     logger.warn({ reason: describeDbError(err) }, "seedSources failed");
   }
+  startFeedScheduler();
   startBackdoorGuardian();
 });
 
