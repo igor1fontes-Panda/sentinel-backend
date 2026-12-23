@@ -16,6 +16,12 @@ import {
   type BackdoorGuardianInput,
 } from "../src/services/backdoorGuardian.js";
 import { describeDbError, envReport } from "../src/configCheck.js";
+import { challengeReport, runCodec, listLanguages } from "../src/services/programmingLanguages.js";
+import { challengeAssistants } from "../src/services/assistants.js";
+import { programmingRouter } from "../src/routes/programming.js";
+import { mcpConnect } from "../src/services/mcpClient.js";
+import { requireRole } from "../src/middleware/auth.js";
+import { collectRouterRoutes } from "../src/services/backdoorGuardian.js";
 
 test("sha256 produces hex digest", () => {
   assert.equal(sha256("abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
@@ -91,7 +97,7 @@ test("cyberchef operations decode, hash and respect size limits", () => {
   assert.equal(runCyberChefRecipe("hello", ["to_base64"], limits).output, "aGVsbG8=");
   assert.equal(runCyberChefRecipe("abc", ["sha256"], limits).output, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
   assert.equal(runCyberChefRecipe("a%20b", ["url_decode"], limits).output, "a b");
-  assert.equal(runCyberChefRecipe("hello", ["to_base64", "from_base64"], limits).output, "hello");
+  assert.equal(runCyberChefRecipe("hello", ["to_hex", "from_hex"], limits).output, "hello");
   const dump = runCyberChefRecipe("hello", ["to_hexdump"], limits).output;
   assert.equal(runCyberChefRecipe(dump, ["from_hexdump"], limits).output, "hello");
   assert.throws(() => runCyberChefRecipe("x".repeat(2000), ["to_base64"], limits));
@@ -112,6 +118,7 @@ test("backdoor guardian passes a closed setup and catches open backdoors", () =>
     allowedTargets: ["127.0.0.1", "::1"],
     guardianEnabled: true,
     intervalMin: 30,
+    port: 3000,
   });
   assert.equal(isPublicWriteRoute("POST", "/api/auth/login"), true);
   assert.equal(isPublicWriteRoute("POST", "/api/evidence"), false);
@@ -166,4 +173,62 @@ test("env report lists names only", () => {
   assert.equal(Array.isArray(report.missing), true);
   assert.equal(typeof report.databaseUrlConfigured, "boolean");
   assert.equal(typeof report.jwtSecretConfigured, "boolean");
+});
+
+test("programming languages module registers many languages and codecs round-trip", () => {
+  assert.ok(listLanguages().length >= 50);
+  assert.equal(runCodec(runCodec("hello", "base64_encode"), "base64_decode"), "hello");
+  assert.equal(runCodec("a b", "url_encode"), "a%20b");
+  assert.equal(challengeReport().ok, true);
+  assert.equal(challengeAssistants().ok, true);
+});
+
+test("codec endpoint requires auth and admin or analyst role", () => {
+  const routes = collectRouterRoutes([{ prefix: "/api", router: programmingRouter }]);
+  const codec = routes.find((r: any) => r.path === "/api/programming/codec");
+  assert.ok(codec, "codec route registered");
+  assert.equal(codec.hasAuth, true);
+  assert.equal(codec.hasRole, true);
+});
+
+test("mcp routes require auth and admin or analyst role", () => {
+  const routes = collectRouterRoutes([{ prefix: "/api", router: programmingRouter }]);
+  const connect = routes.find((r: any) => r.path === "/api/programming/mcp/connect");
+  const call = routes.find((r: any) => r.path === "/api/programming/mcp/call");
+  assert.ok(connect, "mcp connect route registered");
+  assert.equal(connect.hasAuth, true);
+  assert.equal(connect.hasRole, true);
+  assert.ok(call, "mcp call route registered");
+  assert.equal(call.hasAuth, true);
+  assert.equal(call.hasRole, true);
+});
+
+test("mcp client rejects non-https endpoints", async () => {
+  await assert.rejects(() => mcpConnect("http://example.com"), /HTTPS/);
+});
+
+test("requireRole allows admin and analyst and blocks viewer and guests", () => {
+  const handler = requireRole("admin", "analyst");
+  const makeRes = () => {
+    const res: any = { statusCode: 200, body: null };
+    res.status = (code: number) => { res.statusCode = code; return res; };
+    res.json = (b: any) => { res.body = b; return res; };
+    return res;
+  };
+  let nextCalled = false;
+  handler({ user: { id: "1", email: "a@b", role: "admin" } } as any, makeRes(), () => { nextCalled = true; });
+  assert.equal(nextCalled, true);
+  let next2 = false;
+  handler({ user: { id: "2", email: "c@d", role: "analyst" } } as any, makeRes(), () => { next2 = true; });
+  assert.equal(next2, true);
+  const resV = makeRes();
+  let next3 = false;
+  handler({ user: { id: "3", email: "e@f", role: "viewer" } } as any, resV, () => { next3 = true; });
+  assert.equal(next3, false);
+  assert.equal(resV.statusCode, 403);
+  const resN = makeRes();
+  let next4 = false;
+  handler({ user: { id: "4", email: "g@h", role: undefined } } as any, resN, () => { next4 = true; });
+  assert.equal(next4, false);
+  assert.equal(resN.statusCode, 401);
 });
