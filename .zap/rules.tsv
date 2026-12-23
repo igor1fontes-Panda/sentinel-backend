@@ -1,0 +1,3 @@
+10015	IGNORE	The API sets Cache-Control: no-store on purpose
+10096	IGNORE	The health check returns an ISO timestamp on purpose
+10109	IGNORE	Backend API only, there is no single-page app here
