@@ -3,3 +3,5 @@ node_modules/
 .env.local
 /freebuff-sites-build/
 sbom.cdx.json
+.zap/generated/
+reports/

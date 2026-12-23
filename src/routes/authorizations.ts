@@ -45,7 +45,7 @@ authorizationsRouter.post("/authorizations", requireAuth, requireRole("admin", "
     res.status(201).json({ authorization: r.rows[0] });
   } catch (err) {
     if (err instanceof z.ZodError) {
-      res.status(400).json({ error: "Invalid input", details: err.errors });
+      res.status(400).json({ error: "Invalid input", details: err.issues });
       return;
     }
     next(err);
@@ -86,7 +86,7 @@ authorizationsRouter.patch("/authorizations/:id", requireAuth, requireRole("admi
     res.json({ authorization: r.rows[0] });
   } catch (err) {
     if (err instanceof z.ZodError) {
-      res.status(400).json({ error: "Invalid input", details: err.errors });
+      res.status(400).json({ error: "Invalid input", details: err.issues });
       return;
     }
     next(err);
