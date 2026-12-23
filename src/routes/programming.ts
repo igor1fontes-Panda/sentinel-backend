@@ -20,6 +20,11 @@ import {
   guardrailCheck,
   challengeAssistants,
 } from "../services/assistants.js";
+import {
+  listRufloAgents,
+  runRufloSwarm,
+  rufloBuildStatus,
+} from "../services/rufloBuild.js";
 
 export const programmingRouter = Router();
 
@@ -29,6 +34,32 @@ const limiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   handler: (_req, res) => res.status(429).json({ error: "Too many requests. Wait one minute." }),
+});
+
+const searchLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req, res) => res.status(429).json({ error: "Too many searches. Wait one minute." }),
+});
+
+programmingRouter.get("/programming/search", searchLimiter, async (req, res) => {
+  const schema = z.object({
+    q: z.string().min(1).max(300),
+    limit: z.coerce.number().int().min(1).max(10).optional(),
+  });
+  const parsed = schema.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.errors[0]?.message || "Invalid input" });
+    return;
+  }
+  try {
+    const report = await searchWeb(parsed.data.q, parsed.data.limit);
+    res.json(report);
+  } catch (err) {
+    res.status(502).json({ error: err instanceof Error ? err.message : "Search failed" });
+  }
 });
 
 programmingRouter.get("/programming/languages", limiter, (_req, res) => {
@@ -157,16 +188,20 @@ programmingRouter.get("/programming/tutorial/:slug", limiter, (req, res) => {
   res.json(t);
 });
 
-programmingRouter.get("/programming/search", limiter, async (req, res) => {
-  const q = String(req.query.q || "").trim();
-  if (!q) {
-    res.status(400).json({ error: "Query is required (?q=...)" });
-    return;
-  }
+// Ruflo-style build module: agent registry, swarm run, consensus vote.
+programmingRouter.get("/programming/ruflo/status", limiter, (_req, res) => {
+  res.json(rufloBuildStatus());
+});
+
+programmingRouter.get("/programming/ruflo/agents", limiter, (_req, res) => {
+  res.json({ count: listRufloAgents().length, agents: listRufloAgents() });
+});
+
+programmingRouter.post("/programming/ruflo/run", limiter, requireAuth, requireRole("admin", "analyst"), async (_req, res) => {
   try {
-    const report = await searchWeb(q, req.query.limit);
+    const report = await runRufloSwarm();
     res.json(report);
   } catch (err) {
-    res.status(400).json({ error: err instanceof Error ? err.message : "Search failed" });
+    res.status(500).json({ error: err instanceof Error ? err.message : "Ruflo swarm failed" });
   }
 });
