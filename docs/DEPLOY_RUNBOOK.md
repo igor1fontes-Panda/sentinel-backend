@@ -1,0 +1,115 @@
+# Deploy runbook — sentinel-atlas backend (Render)
+
+Owner of this runbook: the backend owner. Goal: a deploy that goes live, with
+`db:true` on `/api/health` and real search results. No invented data.
+
+Facts for this service:
+
+| Item | Value |
+|---|---|
+| Render service | `sentinel-atlas` |
+| Service ID | `srv-dciru22vcj2c73a1ram0` |
+| Repo / branch | `igor1fontes-Panda/sentinel-backend` / `main` |
+| Live URL | `https://sentinel-atlas-nedn.onrender.com` |
+| Health path | `/api/health` |
+| Dockerfile | `deploy/backend/Dockerfile` |
+| Start command | `node dist/db/migrate.js && node dist/index.js` |
+| Plan | free (the service sleeps when idle; the first answer can take ~60 s) |
+
+## 1. Before you deploy
+
+1. `npm install && npm run build && npm test` — all must exit 0.
+2. Start the local build with `npm start`, then run
+   `npm run life-check -- http://127.0.0.1:3000`. It must print
+   `LIFE CHECK PASSED`.
+3. Check the database you are about to use:
+
+   ```bash
+   npm run life-check -- <DATABASE_URL>
+   ```
+
+   The tool prints `db:true` only when the URL connects. A URL with a rotated
+   password answers `28P01` and must not be deployed.
+
+## 2. Set the env vars (Render dashboard)
+
+Dashboard → `sentinel-atlas` → Environment. Values come from your Neon project.
+
+| Key | Required | Value |
+|---|---|---|
+| `DATABASE_URL` | yes | pooled Neon URL, `sslmode=verify-full` |
+| `JWT_SECRET` | yes | 32+ random chars (`openssl rand -hex 32`) |
+| `CORS_ORIGINS` | yes | `https://sentinel-atlas-if.freebuff.site,https://sentinel-atlas-v2-nszzj3-preview.freebuff.site` |
+| `APP_ORIGIN` | yes | `https://sentinel-atlas-if.freebuff.site` |
+| `MIGRATE_STRICT` | no | `false` keeps the API up when the database is down |
+
+Never put these in the Dockerfile, a commit or a chat message. The Render API key
+needs the `env_vars` scope to change them from a script; a deploy-only key gets
+`403 forbidden` on that endpoint.
+
+## 3. Deploy
+
+One command (needs the project secret `RENDER_API_KEY`):
+
+```bash
+npm run deploy
+```
+
+The script does the whole runbook: it starts the deploy, prints the status,
+prints the app log lines when the deploy fails, and then runs the life check on
+the live URL. Exit code 0 means live and healthy.
+
+Manual way: Render dashboard → **Manual Deploy** → **Deploy latest commit**.
+API way:
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $RENDER_API_KEY" \
+  -H "Content-Type: application/json" -d '{"clearCache":"do_not_clear"}' \
+  https://api.render.com/v1/services/srv-dciru22vcj2c73a1ram0/deploys
+```
+
+## 4. Verify
+
+```bash
+npm run life-check -- https://sentinel-atlas-nedn.onrender.com
+```
+
+It must print:
+
+- `health status=ok version=... db=true dbConfigured=true jwtConfigured=true`
+- `search ok=true results=...` with real titles and URLs
+- `LIFE CHECK PASSED`
+
+If `db=false`: the database is not reachable. If `jwtConfigured=false`: set
+`JWT_SECRET`. If search shows `results=0`: read the provider lines — a blocked
+source prints its own note.
+
+## 5. Startup errors and their fix
+
+The container stops when the migration fails and `MIGRATE_STRICT` is not
+`false`. The startup block now prints the reason and the next step. Common cases:
+
+| Log line | Cause | Fix |
+|---|---|---|
+| `Wrong password in DATABASE_URL (Neon role password does not match).` | `DATABASE_URL` holds an old Neon password | Copy the current pooled URL from the Neon dashboard into `DATABASE_URL`, then deploy |
+| `Host in DATABASE_URL does not resolve.` | A deleted Neon project or a typo | Use the host of the live project |
+| `DATABASE_URL is empty or points at this host (connect refused).` | The variable is missing | Add `DATABASE_URL` |
+| `Not set: DATABASE_URL, JWT_SECRET` | Variables missing on the service | Add both in Environment |
+| `MIGRATE_STRICT is on, so the container stops now.` | Production default | Fix the database, or set `MIGRATE_STRICT=false` to serve with `db:false` |
+| `missingEnv=[...]` on `/api/health` | Names only, no values | Set the listed names |
+
+`docker build` may succeed while the start fails. A green build is not a live
+service — only the life check proves it.
+
+## 6. Rollback
+
+1. Dashboard → Deploys → pick the last `live` deploy → **Redeploy**.
+2. If the database is the problem, fix `DATABASE_URL` first. A rollback does not
+   fix a wrong env var.
+
+## 7. Limits of this runbook
+
+- A deploy-only Render key cannot read or write env vars. Steps in section 2
+  need the dashboard, or a key with the `env_vars` scope.
+- Free plan: the first request after a sleep can take ~60 s. The life check
+  retries 3 times by default (`LIFE_CHECK_ATTEMPTS`, `LIFE_CHECK_WAIT_MS`).
