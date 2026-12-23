@@ -58,6 +58,7 @@ async function timeCheck(fn: () => Promise<{ ok: boolean; detail: string }>): Pr
   }
 }
 
+// Real checks per bot, keyed by bot name.
 const BOT_CHECKS: Record<string, () => Promise<{ ok: boolean; detail: string }>> = {
   FeedBot: async () => {
     const r = await checkFeed(FEEDS[0]);
@@ -98,7 +99,15 @@ function botCheck(name: string): Promise<CheckResult> {
   return timeCheck(fn);
 }
 
-export async function listRufloAgents(): Promise<RufloAgent[]> {
+// Short-lived cache so GET /agents stays fast (bot checks include network + DB).
+const AGENT_CACHE_TTL_MS = 30_000;
+let agentCache: { at: number; agents: RufloAgent[] } | null = null;
+
+export function invalidateRufloAgentCache(): void {
+  agentCache = null;
+}
+
+async function computeRufloAgents(): Promise<RufloAgent[]> {
   const bots = await Promise.all(
     BOT_TEAM.map(async (b) => {
       const r = await botCheck(b.name);
@@ -145,9 +154,20 @@ export async function listRufloAgents(): Promise<RufloAgent[]> {
   return [...bots, ...assts, policyAgent];
 }
 
+export async function listRufloAgents(fresh = false): Promise<RufloAgent[]> {
+  const now = Date.now();
+  if (!fresh && agentCache && now - agentCache.at < AGENT_CACHE_TTL_MS) {
+    return agentCache.agents;
+  }
+  const agents = await computeRufloAgents();
+  agentCache = { at: Date.now(), agents };
+  return agents;
+}
+
 export async function runRufloSwarm(): Promise<SwarmReport> {
   const startedAt = new Date().toISOString();
 
+  // Run each bot's real check in parallel.
   const botEntries = await Promise.all(
     BOT_TEAM.map(async (b) => ({ bot: b, result: await botCheck(b.name) })),
   );
@@ -158,6 +178,7 @@ export async function runRufloSwarm(): Promise<SwarmReport> {
     latencyMs: e.result.latencyMs,
   }));
 
+  // Assistant vote: real challenge.
   const asstT0 = Date.now();
   const asstChallenge = challengeAssistants();
   const asstVote: SwarmVote = {
@@ -167,6 +188,7 @@ export async function runRufloSwarm(): Promise<SwarmReport> {
     latencyMs: Date.now() - asstT0,
   };
 
+  // DB vote: single SELECT 1.
   const dbT0 = Date.now();
   let dbOk = false;
   let dbDetail = "no rows";
@@ -182,6 +204,7 @@ export async function runRufloSwarm(): Promise<SwarmReport> {
 
   const votes: SwarmVote[] = [...botVotes, asstVote, dbVote];
 
+  // Build agents list from real results (no second round of checks).
   const botStatusByName = new Map(botEntries.map((e) => [e.bot.name, e.result.ok]));
   const agents: RufloAgent[] = BOT_TEAM.map((b) => ({
     id: b.name.toLowerCase(),
@@ -228,6 +251,7 @@ export async function runRufloSwarm(): Promise<SwarmReport> {
     source: "policy",
   });
 
+  agentCache = { at: Date.now(), agents };
   const okCount = votes.filter((v) => v.ok).length;
   const failCount = votes.length - okCount;
   const consensus: SwarmReport["consensus"] =
