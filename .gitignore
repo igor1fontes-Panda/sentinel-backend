@@ -1,5 +1,5 @@
+.neon
 node_modules/
-dist/
-.env
 .env.local
-*.log
+/freebuff-sites-build/
+sbom.cdx.json

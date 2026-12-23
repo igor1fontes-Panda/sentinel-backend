@@ -11,10 +11,13 @@
     "start": "node dist/index.js",
     "migrate": "tsx src/db/migrate.ts",
     "doctor": "tsx src/tools/doctor.ts",
-    "test": "node --test --import tsx tests/smoke.test.ts",
+    "test": "node --test --import tsx tests/smoke.test.ts tests/security.test.ts",
     "live-check": "tsx src/tools/liveCheck.ts",
     "life-check": "tsx src/tools/lifeCheck.ts",
-    "deploy": "node tools/deploy.mjs"
+    "deploy": "node tools/deploy.mjs",
+    "security:sbom": "node tools/security/sbom.mjs",
+    "security:agents": "tsx tools/security/agent-policy-check.ts",
+    "security:local": "npm run typecheck && npm test && npm run security:agents && npm run security:sbom"
   },
   "dependencies": {
     "@neon/config": "^1.16.0",

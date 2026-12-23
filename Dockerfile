@@ -35,6 +35,8 @@ COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/src/db/schema.sql ./dist/db/schema.sql
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/package.json ./
+# Agent governance policy. The governance report fails when it is missing.
+COPY config/ ./config/
 
 # Extra security tools downloaded from official GitHub releases.
 RUN mkdir -p /app/tools/bin
