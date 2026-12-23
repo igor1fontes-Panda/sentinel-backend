@@ -45,11 +45,10 @@ eventsRouter.post("/events", requireAuth, requireRole("admin", "analyst"), async
       lat: z.number().optional(),
       lon: z.number().optional(),
       country: z.string().optional(),
-      payload: z.record(z.unknown()).optional(),
+      payload: z.record(z.string(), z.unknown()).optional(),
     });
     const body = schema.parse(req.body);
     const hash = dedupHash([body.kind, body.externalId, body.title, body.lat, body.lon]);
-    // dedup: skip if hash exists
     const existing = await pool.query("SELECT id FROM events WHERE dedup_hash = $1", [hash]);
     if (existing.rowCount && existing.rowCount > 0) {
       res.status(200).json({ event: existing.rows[0], deduplicated: true });
@@ -76,7 +75,7 @@ eventsRouter.post("/events", requireAuth, requireRole("admin", "analyst"), async
     res.status(201).json({ event: r.rows[0] });
   } catch (err) {
     if (err instanceof z.ZodError) {
-      res.status(400).json({ error: "Invalid input", details: err.errors });
+      res.status(400).json({ error: "Invalid input", details: err.issues });
       return;
     }
     next(err);

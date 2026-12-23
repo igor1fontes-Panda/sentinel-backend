@@ -53,7 +53,7 @@ evidenceRouter.post("/evidence", requireAuth, requireRole("admin", "analyst"), a
     res.status(201).json({ evidence: ev });
   } catch (err) {
     if (err instanceof z.ZodError) {
-      res.status(400).json({ error: "Invalid input", details: err.errors });
+      res.status(400).json({ error: "Invalid input", details: err.issues });
       return;
     }
     next(err);
@@ -84,7 +84,7 @@ evidenceRouter.patch("/evidence/:id/validate", requireAuth, requireRole("admin",
     res.json({ evidence: r.rows[0] });
   } catch (err) {
     if (err instanceof z.ZodError) {
-      res.status(400).json({ error: "Invalid input", details: err.errors });
+      res.status(400).json({ error: "Invalid input", details: err.issues });
       return;
     }
     next(err);

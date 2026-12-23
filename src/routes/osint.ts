@@ -31,7 +31,7 @@ osintRouter.post("/osint", requireAuth, async (req, res, next) => {
     const schema = z.object({
       kind: kindEnum,
       target: z.string().min(1).max(500),
-      result: z.record(z.unknown()),
+      result: z.record(z.string(), z.unknown()),
       expiresAt: z.string().datetime().optional(),
     });
     const body = schema.parse(req.body);
@@ -44,12 +44,11 @@ osintRouter.post("/osint", requireAuth, async (req, res, next) => {
     );
     res.status(201).json({ result: r.rows[0] });
   } catch (err) {
-    if (err instanceof z.ZodError) { res.status(400).json({ error: "Invalid input", details: err.errors }); return; }
+    if (err instanceof z.ZodError) { res.status(400).json({ error: "Invalid input", details: err.issues }); return; }
     next(err);
   }
 });
 
-// IP lookup
 osintRouter.post("/osint/ip", requireAuth, async (req, res, next) => {
   try {
     const schema = z.object({ ip: z.string().min(1) });
@@ -60,12 +59,11 @@ osintRouter.post("/osint/ip", requireAuth, async (req, res, next) => {
     await cache("ip", ip, data);
     res.json({ ip, data });
   } catch (err) {
-    if (err instanceof z.ZodError) { res.status(400).json({ error: "Invalid input", details: err.errors }); return; }
+    if (err instanceof z.ZodError) { res.status(400).json({ error: "Invalid input", details: err.issues }); return; }
     res.status(502).json({ error: err instanceof Error ? err.message : "Lookup failed" });
   }
 });
 
-// Domain: DNS records
 osintRouter.post("/osint/domain", requireAuth, async (req, res, next) => {
   try {
     const schema = z.object({ domain: z.string().min(1) });
@@ -89,12 +87,11 @@ osintRouter.post("/osint/domain", requireAuth, async (req, res, next) => {
     await cache("domain", domain, result);
     res.json({ domain, data: result });
   } catch (err) {
-    if (err instanceof z.ZodError) { res.status(400).json({ error: "Invalid input", details: err.errors }); return; }
+    if (err instanceof z.ZodError) { res.status(400).json({ error: "Invalid input", details: err.issues }); return; }
     res.status(502).json({ error: err instanceof Error ? err.message : "Lookup failed" });
   }
 });
 
-// URL: headers (SSRF-guarded)
 osintRouter.post("/osint/url", requireAuth, async (req, res, next) => {
   try {
     const schema = z.object({ url: z.string().url() });
@@ -108,12 +105,11 @@ osintRouter.post("/osint/url", requireAuth, async (req, res, next) => {
     await cache("url", url, result);
     res.json({ url, data: result });
   } catch (err) {
-    if (err instanceof z.ZodError) { res.status(400).json({ error: "Invalid input", details: err.errors }); return; }
+    if (err instanceof z.ZodError) { res.status(400).json({ error: "Invalid input", details: err.issues }); return; }
     res.status(502).json({ error: err instanceof Error ? err.message : "Fetch failed" });
   }
 });
 
-// SSL/TLS cert
 osintRouter.post("/osint/ssl", requireAuth, async (req, res, next) => {
   try {
     const schema = z.object({ host: z.string().min(1), port: z.number().int().min(1).max(65535).optional() });
@@ -140,12 +136,11 @@ osintRouter.post("/osint/ssl", requireAuth, async (req, res, next) => {
     await cache("ssl", `${host}:${port ?? 443}`, cert);
     res.json({ host, port: port ?? 443, data: cert });
   } catch (err) {
-    if (err instanceof z.ZodError) { res.status(400).json({ error: "Invalid input", details: err.errors }); return; }
+    if (err instanceof z.ZodError) { res.status(400).json({ error: "Invalid input", details: err.issues }); return; }
     res.status(502).json({ error: err instanceof Error ? err.message : "TLS failed" });
   }
 });
 
-// Email: format + MX
 osintRouter.post("/osint/email", requireAuth, async (req, res, next) => {
   try {
     const schema = z.object({ email: z.string().email() });
@@ -157,7 +152,7 @@ osintRouter.post("/osint/email", requireAuth, async (req, res, next) => {
     await cache("email", email, result);
     res.json({ data: result });
   } catch (err) {
-    if (err instanceof z.ZodError) { res.status(400).json({ error: "Invalid input", details: err.errors }); return; }
+    if (err instanceof z.ZodError) { res.status(400).json({ error: "Invalid input", details: err.issues }); return; }
     res.status(502).json({ error: err instanceof Error ? err.message : "Lookup failed" });
   }
 });

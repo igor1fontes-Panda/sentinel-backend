@@ -12,7 +12,7 @@ export const createEvidenceSchema = z.object({
   title: z.string().min(1).max(300),
   content: z.string().optional(),
   sourceUrl: z.string().url().optional(),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
 export const validateEvidenceSchema = z.object({

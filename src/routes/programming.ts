@@ -64,7 +64,7 @@ programmingRouter.post("/programming/codec", limiter, requireAuth, requireRole("
   });
   const parsed = schema.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.errors[0]?.message || "Invalid input" });
+    res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid input" });
     return;
   }
   try {
@@ -79,7 +79,7 @@ programmingRouter.post("/programming/mcp/connect", limiter, requireAuth, require
   const schema = z.object({ url: z.string().url().max(500), token: z.string().max(500).optional() });
   const parsed = schema.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.errors[0]?.message || "Invalid input" });
+    res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid input" });
     return;
   }
   try {
@@ -96,11 +96,11 @@ programmingRouter.post("/programming/mcp/call", limiter, requireAuth, requireRol
     token: z.string().max(500).optional(),
     sessionId: z.string().max(200).optional(),
     name: z.string().min(1).max(200),
-    arguments: z.record(z.any()).optional(),
+    arguments: z.record(z.string(), z.any()).optional(),
   });
   const parsed = schema.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.errors[0]?.message || "Invalid input" });
+    res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid input" });
     return;
   }
   try {
@@ -136,7 +136,7 @@ programmingRouter.post("/programming/guardrail-check", limiter, requireAuth, (re
   const schema = z.object({ action: z.string().min(1).max(200), risk: z.enum(["low", "medium", "high"]) });
   const parsed = schema.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.errors[0]?.message || "Invalid input" });
+    res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid input" });
     return;
   }
   res.json(guardrailCheck(parsed.data.action, parsed.data.risk));
