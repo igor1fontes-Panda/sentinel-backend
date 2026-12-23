@@ -33,7 +33,8 @@ const limiter = rateLimit({
   max: 60,
   standardHeaders: true,
   legacyHeaders: false,
-  handler: (_req, res) => res.status(429).json({ error: "Too many requests. Wait one minute." }),
+  handler: (_req, res) =>
+    res.status(429).json({ error: "Too many requests. Wait one minute." }),
 });
 
 const searchLimiter = rateLimit({
@@ -41,26 +42,35 @@ const searchLimiter = rateLimit({
   max: 20,
   standardHeaders: true,
   legacyHeaders: false,
-  handler: (_req, res) => res.status(429).json({ error: "Too many searches. Wait one minute." }),
+  handler: (_req, res) =>
+    res.status(429).json({ error: "Too many searches. Wait one minute." }),
 });
 
-programmingRouter.get("/programming/search", searchLimiter, async (req, res) => {
-  const schema = z.object({
-    q: z.string().min(1).max(300),
-    limit: z.coerce.number().int().min(1).max(10).optional(),
-  });
-  const parsed = schema.safeParse(req.query);
-  if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.errors[0]?.message || "Invalid input" });
-    return;
-  }
-  try {
-    const report = await searchWeb(parsed.data.q, parsed.data.limit);
-    res.json(report);
-  } catch (err) {
-    res.status(502).json({ error: err instanceof Error ? err.message : "Search failed" });
-  }
-});
+programmingRouter.get(
+  "/programming/search",
+  searchLimiter,
+  async (req, res) => {
+    const schema = z.object({
+      q: z.string().min(1).max(300),
+      limit: z.coerce.number().int().min(1).max(10).optional(),
+    });
+    const parsed = schema.safeParse(req.query);
+    if (!parsed.success) {
+      res
+        .status(400)
+        .json({ error: parsed.error.issues[0]?.message || "Invalid input" });
+      return;
+    }
+    try {
+      const report = await searchWeb(parsed.data.q, parsed.data.limit);
+      res.json(report);
+    } catch (err) {
+      res
+        .status(502)
+        .json({ error: err instanceof Error ? err.message : "Search failed" });
+    }
+  },
+);
 
 programmingRouter.get("/programming/languages", limiter, (_req, res) => {
   res.json({ count: listLanguages().length, languages: listLanguages() });
@@ -75,72 +85,117 @@ programmingRouter.get("/programming/languages/:slug", limiter, (req, res) => {
   res.json({ language: lang, tutorial: tutorialFor(lang.slug) });
 });
 
-programmingRouter.post("/programming/codec", limiter, requireAuth, requireRole("admin", "analyst"), (req, res) => {
-  const schema = z.object({
-    input: z.string().max(200000),
-    op: z.enum([
-      "base64_encode",
-      "base64_decode",
-      "hex_encode",
-      "hex_decode",
-      "url_encode",
-      "url_decode",
-      "html_encode",
-      "html_decode",
-      "rot13",
-      "upper",
-      "lower",
-      "sha256",
-    ]),
-  });
-  const parsed = schema.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid input" });
-    return;
-  }
-  try {
-    const output = runCodec(parsed.data.input, parsed.data.op as CodecOp);
-    res.json({ ok: true, op: parsed.data.op, inputBytes: Buffer.byteLength(parsed.data.input, "utf8"), output, outputBytes: Buffer.byteLength(output, "utf8") });
-  } catch (err) {
-    res.status(400).json({ error: err instanceof Error ? err.message : "Codec error" });
-  }
-});
+programmingRouter.post(
+  "/programming/codec",
+  limiter,
+  requireAuth,
+  requireRole("admin", "analyst"),
+  (req, res) => {
+    const schema = z.object({
+      input: z.string().max(200000),
+      op: z.enum([
+        "base64_encode",
+        "base64_decode",
+        "hex_encode",
+        "hex_decode",
+        "url_encode",
+        "url_decode",
+        "html_encode",
+        "html_decode",
+        "rot13",
+        "upper",
+        "lower",
+        "sha256",
+      ]),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res
+        .status(400)
+        .json({ error: parsed.error.issues[0]?.message || "Invalid input" });
+      return;
+    }
+    try {
+      const output = runCodec(parsed.data.input, parsed.data.op as CodecOp);
+      res.json({
+        ok: true,
+        op: parsed.data.op,
+        inputBytes: Buffer.byteLength(parsed.data.input, "utf8"),
+        output,
+        outputBytes: Buffer.byteLength(output, "utf8"),
+      });
+    } catch (err) {
+      res
+        .status(400)
+        .json({ error: err instanceof Error ? err.message : "Codec error" });
+    }
+  },
+);
 
-programmingRouter.post("/programming/mcp/connect", limiter, requireAuth, requireRole("admin", "analyst"), async (req, res) => {
-  const schema = z.object({ url: z.string().url().max(500), token: z.string().max(500).optional() });
-  const parsed = schema.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid input" });
-    return;
-  }
-  try {
-    const r = await mcpConnect(parsed.data.url, parsed.data.token);
-    res.json(r);
-  } catch (err) {
-    res.status(400).json({ error: err instanceof Error ? err.message : "MCP connect error" });
-  }
-});
+programmingRouter.post(
+  "/programming/mcp/connect",
+  limiter,
+  requireAuth,
+  requireRole("admin", "analyst"),
+  async (req, res) => {
+    const schema = z.object({
+      url: z.string().url().max(500),
+      token: z.string().max(500).optional(),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res
+        .status(400)
+        .json({ error: parsed.error.issues[0]?.message || "Invalid input" });
+      return;
+    }
+    try {
+      const r = await mcpConnect(parsed.data.url, parsed.data.token);
+      res.json(r);
+    } catch (err) {
+      res.status(400).json({
+        error: err instanceof Error ? err.message : "MCP connect error",
+      });
+    }
+  },
+);
 
-programmingRouter.post("/programming/mcp/call", limiter, requireAuth, requireRole("admin", "analyst"), async (req, res) => {
-  const schema = z.object({
-    url: z.string().url().max(500),
-    token: z.string().max(500).optional(),
-    sessionId: z.string().max(200).optional(),
-    name: z.string().min(1).max(200),
-    arguments: z.record(z.string(), z.any()).optional(),
-  });
-  const parsed = schema.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid input" });
-    return;
-  }
-  try {
-    const r = await mcpCall(parsed.data.url, parsed.data.token, parsed.data.sessionId, parsed.data.name, parsed.data.arguments);
-    res.json(r);
-  } catch (err) {
-    res.status(400).json({ error: err instanceof Error ? err.message : "MCP call error" });
-  }
-});
+programmingRouter.post(
+  "/programming/mcp/call",
+  limiter,
+  requireAuth,
+  requireRole("admin", "analyst"),
+  async (req, res) => {
+    const schema = z.object({
+      url: z.string().url().max(500),
+      token: z.string().max(500).optional(),
+      sessionId: z.string().max(200).optional(),
+      name: z.string().min(1).max(200),
+      arguments: z.record(z.string(), z.any()).optional(),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res
+        .status(400)
+        .json({ error: parsed.error.issues[0]?.message || "Invalid input" });
+      return;
+    }
+    try {
+      const r = await mcpCall(
+        parsed.data.url,
+        parsed.data.token,
+        parsed.data.sessionId,
+        parsed.data.name,
+        parsed.data.arguments,
+      );
+      res.json(r);
+    } catch (err) {
+      res
+        .status(400)
+        .json({ error: err instanceof Error ? err.message : "MCP call error" });
+    }
+  },
+);
 
 programmingRouter.get("/programming/assistants", limiter, (_req, res) => {
   res.json({ assistants: listAssistants() });
@@ -163,15 +218,25 @@ programmingRouter.get("/programming/voice", limiter, (_req, res) => {
   res.json(voicePrimed());
 });
 
-programmingRouter.post("/programming/guardrail-check", limiter, requireAuth, (req, res) => {
-  const schema = z.object({ action: z.string().min(1).max(200), risk: z.enum(["low", "medium", "high"]) });
-  const parsed = schema.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid input" });
-    return;
-  }
-  res.json(guardrailCheck(parsed.data.action, parsed.data.risk));
-});
+programmingRouter.post(
+  "/programming/guardrail-check",
+  limiter,
+  requireAuth,
+  (req, res) => {
+    const schema = z.object({
+      action: z.string().min(1).max(200),
+      risk: z.enum(["low", "medium", "high"]),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res
+        .status(400)
+        .json({ error: parsed.error.issues[0]?.message || "Invalid input" });
+      return;
+    }
+    res.json(guardrailCheck(parsed.data.action, parsed.data.risk));
+  },
+);
 
 programmingRouter.get("/programming/challenge", limiter, (_req, res) => {
   const lang = challengeReport();
@@ -189,20 +254,36 @@ programmingRouter.get("/programming/tutorial/:slug", limiter, (req, res) => {
 });
 
 // Ruflo-style build module: agent registry, swarm run, consensus vote.
-programmingRouter.get("/programming/ruflo/status", limiter, async (_req, res) => {
-  res.json(await rufloBuildStatus());
-});
+programmingRouter.get(
+  "/programming/ruflo/status",
+  limiter,
+  async (_req, res) => {
+    res.json(await rufloBuildStatus());
+  },
+);
 
-programmingRouter.get("/programming/ruflo/agents", limiter, async (_req, res) => {
-  const agents = await listRufloAgents();
-  res.json({ count: agents.length, agents });
-});
+programmingRouter.get(
+  "/programming/ruflo/agents",
+  limiter,
+  async (_req, res) => {
+    const agents = await listRufloAgents();
+    res.json({ count: agents.length, agents });
+  },
+);
 
-programmingRouter.post("/programming/ruflo/run", limiter, requireAuth, requireRole("admin", "analyst"), async (_req, res) => {
-  try {
-    const report = await runRufloSwarm();
-    res.json(report);
-  } catch (err) {
-    res.status(500).json({ error: err instanceof Error ? err.message : "Ruflo swarm failed" });
-  }
-});
+programmingRouter.post(
+  "/programming/ruflo/run",
+  limiter,
+  requireAuth,
+  requireRole("admin", "analyst"),
+  async (_req, res) => {
+    try {
+      const report = await runRufloSwarm();
+      res.json(report);
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : "Ruflo swarm failed",
+      });
+    }
+  },
+);
