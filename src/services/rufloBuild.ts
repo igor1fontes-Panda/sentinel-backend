@@ -7,7 +7,10 @@
 import { BOT_TEAM, listAssistants, challengeAssistants } from "./assistants.js";
 import { FEEDS, checkFeed } from "./feeds.js";
 import { pool } from "../db/pool.js";
-import { loadAgentPolicyFromDisk, isKillSwitchEngaged } from "./agentGovernance.js";
+import {
+  loadAgentPolicyFromDisk,
+  isKillSwitchEngaged,
+} from "./agentGovernance.js";
 import { runBackdoorGuardian } from "./backdoorGuardian.js";
 import { config } from "../config.js";
 import { sha256 } from "../utils/hash.js";
@@ -48,54 +51,111 @@ interface CheckResult {
   latencyMs: number;
 }
 
-async function timeCheck(fn: () => Promise<{ ok: boolean; detail: string }>): Promise<CheckResult> {
+async function timeCheck(
+  fn: () => Promise<{ ok: boolean; detail: string }>,
+): Promise<CheckResult> {
   const t0 = Date.now();
   try {
     const r = await fn();
     return { ok: r.ok, detail: r.detail, latencyMs: Date.now() - t0 };
   } catch (err) {
-    return { ok: false, detail: err instanceof Error ? err.message : String(err), latencyMs: Date.now() - t0 };
+    return {
+      ok: false,
+      detail: err instanceof Error ? err.message : String(err),
+      latencyMs: Date.now() - t0,
+    };
   }
 }
 
 // Real checks per bot, keyed by bot name.
-const BOT_CHECKS: Record<string, () => Promise<{ ok: boolean; detail: string }>> = {
+const BOT_CHECKS: Record<
+  string,
+  () => Promise<{ ok: boolean; detail: string }>
+> = {
   FeedBot: async () => {
     const r = await checkFeed(FEEDS[0]);
-    return { ok: r.ok, detail: r.ok ? `HTTP ${r.status} ${r.latencyMs}ms` : (r.error || "feed failed") };
+    return {
+      ok: r.ok,
+      detail: r.ok
+        ? `HTTP ${r.status} ${r.latencyMs}ms`
+        : r.error || "feed failed",
+    };
   },
   OSINTBot: async () => {
     const targets = config.securityTools.allowedTargets;
-    const ok = targets.length > 0 && targets.every((t) => t === "127.0.0.1" || t === "::1" || t === "localhost");
-    return { ok, detail: ok ? `targets=${targets.join(",")}` : "no allowlisted loopback targets" };
+    const ok =
+      targets.length > 0 &&
+      targets.every(
+        (t) => t === "127.0.0.1" || t === "::1" || t === "localhost",
+      );
+    return {
+      ok,
+      detail: ok
+        ? `targets=${targets.join(",")}`
+        : "no allowlisted loopback targets",
+    };
   },
   EvidenceBot: async () => {
-    const r = await pool.query("SELECT content, content_hash FROM evidence LIMIT 50");
+    const r = await pool.query(
+      "SELECT content, content_hash FROM evidence LIMIT 50",
+    );
     const rows = (r.rows || []) as { content: string; content_hash: string }[];
-    if (rows.length === 0) return { ok: true, detail: "no evidence rows (nothing to verify)" };
-    const bad = rows.filter((row) => sha256(row.content ?? "") !== row.content_hash).length;
-    return { ok: bad === 0, detail: bad === 0 ? `verified ${rows.length} evidence rows` : `${bad} of ${rows.length} evidence rows have bad hash` };
+    if (rows.length === 0)
+      return { ok: true, detail: "no evidence rows (nothing to verify)" };
+    const bad = rows.filter(
+      (row) => sha256(row.content ?? "") !== row.content_hash,
+    ).length;
+    return {
+      ok: bad === 0,
+      detail:
+        bad === 0
+          ? `verified ${rows.length} evidence rows`
+          : `${bad} of ${rows.length} evidence rows have bad hash`,
+    };
   },
   GuardianBot: async () => {
     const rep = runBackdoorGuardian();
     const critical = rep.checks.filter((c) => c.state === "critical").length;
-    return { ok: !rep.locked && critical === 0, detail: rep.locked ? "guardian locked" : `${rep.checks.filter((c) => c.state === "pass").length} pass, ${critical} critical` };
+    return {
+      ok: !rep.locked && critical === 0,
+      detail: rep.locked
+        ? "guardian locked"
+        : `${rep.checks.filter((c) => c.state === "pass").length} pass, ${critical} critical`,
+    };
   },
   AwarenessBot: async () => {
-    const ok = config.corsOrigins.length > 0 && !config.corsOrigins.includes("*") && !!config.appOrigin;
-    return { ok, detail: ok ? `cors=${config.corsOrigins.length} origins, appOrigin set` : "cors wildcard or missing appOrigin" };
+    const ok =
+      config.corsOrigins.length > 0 &&
+      !config.corsOrigins.includes("*") &&
+      !!config.appOrigin;
+    return {
+      ok,
+      detail: ok
+        ? `cors=${config.corsOrigins.length} origins, appOrigin set`
+        : "cors wildcard or missing appOrigin",
+    };
   },
   ManagerBot: async () => {
     const loaded = loadAgentPolicyFromDisk();
-    const kill = loaded.ok && loaded.policy ? isKillSwitchEngaged(loaded.policy) : false;
+    const kill =
+      loaded.ok && loaded.policy ? isKillSwitchEngaged(loaded.policy) : false;
     const ok = loaded.ok && !kill;
-    return { ok, detail: ok ? "policy loaded, kill switch off" : (loaded.errors.join(" ") || "kill switch on") };
+    return {
+      ok,
+      detail: ok
+        ? "policy loaded, kill switch off"
+        : loaded.errors.join(" ") || "kill switch on",
+    };
   },
 };
 
 function botCheck(name: string): Promise<CheckResult> {
   const fn = BOT_CHECKS[name];
-  if (!fn) return timeCheck(async () => ({ ok: false, detail: "no check registered" }));
+  if (!fn)
+    return timeCheck(async () => ({
+      ok: false,
+      detail: "no check registered",
+    }));
   return timeCheck(fn);
 }
 
@@ -117,7 +177,8 @@ async function computeRufloAgents(): Promise<RufloAgent[]> {
         role: b.job,
         manager: b.manager,
         tools: ["status.read", "selfheal.run"],
-        status: (r.ok ? "ready" : "degraded") as "ready" | "degraded" | "offline",
+        status: (r.ok ? "ready" : "degraded") as
+          "ready" | "degraded" | "offline",
         source: "bot-team" as const,
       };
     }),
@@ -130,7 +191,8 @@ async function computeRufloAgents(): Promise<RufloAgent[]> {
     role: a.role,
     manager: "self",
     tools: a.capabilities,
-    status: (asstChallenge.ok ? "ready" : "degraded") as "ready" | "degraded" | "offline",
+    status: (asstChallenge.ok ? "ready" : "degraded") as
+      "ready" | "degraded" | "offline",
     source: "assistant" as const,
   }));
 
@@ -200,19 +262,27 @@ export async function runRufloSwarm(): Promise<SwarmReport> {
     dbOk = false;
     dbDetail = err instanceof Error ? err.message : String(err);
   }
-  const dbVote: SwarmVote = { agent: "db", ok: dbOk, detail: dbDetail, latencyMs: Date.now() - dbT0 };
+  const dbVote: SwarmVote = {
+    agent: "db",
+    ok: dbOk,
+    detail: dbDetail,
+    latencyMs: Date.now() - dbT0,
+  };
 
   const votes: SwarmVote[] = [...botVotes, asstVote, dbVote];
 
   // Build agents list from real results (no second round of checks).
-  const botStatusByName = new Map(botEntries.map((e) => [e.bot.name, e.result.ok]));
+  const botStatusByName = new Map(
+    botEntries.map((e) => [e.bot.name, e.result.ok]),
+  );
   const agents: RufloAgent[] = BOT_TEAM.map((b) => ({
     id: b.name.toLowerCase(),
     name: b.name,
     role: b.job,
     manager: b.manager,
     tools: ["status.read", "selfheal.run"],
-    status: (botStatusByName.get(b.name) ? "ready" : "degraded") as "ready" | "degraded" | "offline",
+    status: (botStatusByName.get(b.name) ? "ready" : "degraded") as
+      "ready" | "degraded" | "offline",
     source: "bot-team" as const,
   }));
   agents.push(
@@ -222,7 +292,8 @@ export async function runRufloSwarm(): Promise<SwarmReport> {
       role: a.role,
       manager: "self",
       tools: a.capabilities,
-      status: (asstChallenge.ok ? "ready" : "degraded") as "ready" | "degraded" | "offline",
+      status: (asstChallenge.ok ? "ready" : "degraded") as
+        "ready" | "degraded" | "offline",
       source: "assistant" as const,
     })),
   );
@@ -237,7 +308,8 @@ export async function runRufloSwarm(): Promise<SwarmReport> {
   let killSwitch = false;
   try {
     const loaded = loadAgentPolicyFromDisk();
-    if (loaded.ok && loaded.policy) killSwitch = isKillSwitchEngaged(loaded.policy);
+    if (loaded.ok && loaded.policy)
+      killSwitch = isKillSwitchEngaged(loaded.policy);
   } catch {
     killSwitch = false;
   }
@@ -255,7 +327,11 @@ export async function runRufloSwarm(): Promise<SwarmReport> {
   const okCount = votes.filter((v) => v.ok).length;
   const failCount = votes.length - okCount;
   const consensus: SwarmReport["consensus"] =
-    failCount === 0 ? "pass" : failCount < votes.length / 2 ? "degraded" : "fail";
+    failCount === 0
+      ? "pass"
+      : failCount < votes.length / 2
+        ? "degraded"
+        : "fail";
 
   const finishedAt = new Date().toISOString();
   return {
@@ -266,13 +342,21 @@ export async function runRufloSwarm(): Promise<SwarmReport> {
     consensus,
     okCount,
     failCount,
-    assistantChallenge: { ok: asstChallenge.ok, checks: asstChallenge.checks.map((c) => ({ id: c.id, state: c.state })) },
+    assistantChallenge: {
+      ok: asstChallenge.ok,
+      checks: asstChallenge.checks.map((c) => ({ id: c.id, state: c.state })),
+    },
     killSwitch,
     dbOk,
   };
 }
 
-export async function rufloBuildStatus(): Promise<{ ok: boolean; agents: number; bots: number; assistants: number }> {
+export async function rufloBuildStatus(): Promise<{
+  ok: boolean;
+  agents: number;
+  bots: number;
+  assistants: number;
+}> {
   const agents = await listRufloAgents();
   return {
     ok: true,
