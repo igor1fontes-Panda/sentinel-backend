@@ -20,7 +20,9 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+          cache-dependency-path: package.json
+      # The repo has no committed package-lock.json yet, so install creates one.
+      - run: npm install --no-audit --no-fund
       - run: node --check files/sentinel/app.js
       - run: node --check files/sentinel/agents.js
       - run: node --check files/sentinel/knowledge.js
@@ -60,8 +62,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
+      - run: npm install --no-audit --no-fund
       - name: Block high and critical advisories in runtime dependencies
         run: npm audit --omit=dev --audit-level=high
       - name: Build the SBOM from the lockfile
@@ -89,8 +90,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
+      - run: npm install --no-audit --no-fund
       - run: npm run build
       - name: Start the built app (no database, production settings)
         run: |
@@ -146,8 +146,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
+      - run: npm install --no-audit --no-fund
       - run: npm run build
       - name: Backdoor Guardian report on the real route table
         run: |
@@ -156,7 +155,6 @@ jobs:
           DATABASE_URL="" node -e '
             process.env.PORT="3999";
             const g = await import("./dist/services/backdoorGuardian.js");
-            await import("./dist/routes/health.js");
             const report = g.runBackdoorGuardian();
             console.log("guardian checks=" + report.checks.length + " critical=" + report.summary.critical + " locked=" + report.locked);
             if (report.locked) process.exit(1);

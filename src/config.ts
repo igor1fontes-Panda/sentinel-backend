@@ -39,4 +39,8 @@ export const config = {
   },
   trustProxy: process.env.TRUST_PROXY === "true" || Number(process.env.TRUST_PROXY || 0) || false,
   requestTimeoutMs: Math.max(0, Number(process.env.REQUEST_TIMEOUT_MS ?? 240000) || 240000),
+  deerFlow: {
+    url: process.env.DEER_FLOW_URL ?? "",
+    token: process.env.DEER_FLOW_TOKEN ?? "",
+  },
 };
