@@ -5,7 +5,13 @@ import { isBackdoorLocked, isPublicWriteRoute } from "../services/backdoorGuardi
 const ALLOWED_METHODS = new Set(["GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"]);
 const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 const BLOCKED_PATHS = /^\/(?:\.env|\.git|server-status|actuator|phpmyadmin|wp-admin|wp-login|_profiler|console)(?:\/|$)/i;
-const LOCK_EXEMPT = new Set(["POST /api/security-tools/guardian/scan"]);
+// These routes stay open while the lock is active: one re-checks the lock, the
+// other engages the agent kill switch. Engaging it lowers risk, so it must never
+// wait on the lock. Both need an admin or analyst JWT.
+const LOCK_EXEMPT = new Set([
+  "POST /api/security-tools/guardian/scan",
+  "POST /api/security-tools/governance/kill-switch",
+]);
 
 // Default-deny guard for the API:
 // - blocks odd HTTP methods and common backdoor probe paths
