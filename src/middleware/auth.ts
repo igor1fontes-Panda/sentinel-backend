@@ -43,7 +43,7 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
 export function requireRole(...roles: AuthUser["role"][]) {
   // The named handler lets the Backdoor Guardian confirm role checks on routes.
   return function requireRoleHandler(req: Request, res: Response, next: NextFunction) {
-    if (!req.user) {
+    if (!req.user || !req.user.role) {
       res.status(401).json({ error: "Not authenticated" });
       return;
     }
