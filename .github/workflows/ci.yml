@@ -25,8 +25,14 @@ jobs:
       - run: npm install --no-audit --no-fund
       # The frontend lives in a separate repo; the backend CI no longer checks those files.
       - run: bash -n tools/install-security-tools.sh
-      - run: npm run typecheck
-      - run: npm test
+      - name: Typecheck (mandatory)
+        run: npm run typecheck
+      - name: Lint (mandatory)
+        run: npm run lint
+      - name: Tests (mandatory)
+        run: npm test
+      - name: Build (mandatory)
+        run: npm run build
 
   sast:
     name: SAST on every commit (Semgrep)
