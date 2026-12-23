@@ -60,9 +60,21 @@ One command (needs the project secret `RENDER_API_KEY`):
 npm run deploy
 ```
 
-The script does the whole runbook: it starts the deploy, prints the status,
-prints the app log lines when the deploy fails, and then runs the life check on
-the live URL. Exit code 0 means live and healthy.
+The script does the whole runbook. First it reads `DATABASE_URL` from the local
+`.env` and runs `npm run life-check` in database mode. When that check fails, the
+script stops with exit code 1 and no deploy starts, so no build minutes are
+spent. Then it starts the deploy, prints the status, prints the app log lines
+when the deploy fails, and runs the life check on the live URL. Exit code 0
+means live and healthy.
+
+Set `DEPLOY_SKIP_DB_CHECK=1` to skip the database check. Use `ENV_FILE` to read
+another env file. If the file has no `DATABASE_URL`, the script says so and
+goes on.
+
+If the new deploy goes live but the life check fails, the script rolls back to
+the last live deploy and checks it again. Exit code 3 means the rollback is
+healthy. Set `DEPLOY_AUTO_ROLLBACK=0` to turn this off. A failed build does not
+replace the last live version.
 
 Manual way: Render dashboard → **Manual Deploy** → **Deploy latest commit**.
 API way:
@@ -108,6 +120,9 @@ service — only the life check proves it.
 
 ## 6. Rollback
 
+`npm run deploy` rolls back by itself when a new live deploy fails the life
+check. For a manual rollback:
+
 1. Dashboard → Deploys → pick the last `live` deploy → **Redeploy**.
 2. If the database is the problem, fix `DATABASE_URL` first. A rollback does not
    fix a wrong env var.
@@ -118,3 +133,11 @@ service — only the life check proves it.
   need the dashboard, or a key with the `env_vars` scope.
 - Free plan: the first request after a sleep can take ~60 s. The life check
   retries 3 times by default (`LIFE_CHECK_ATTEMPTS`, `LIFE_CHECK_WAIT_MS`).
+
+## 8. Continuous security
+
+The commit gates, the agent governance report and the self-healing controls are
+described in `docs/SECURITY_ARCHITECTURE.md`. Run the local gates with
+`npm run security:local`. The agent kill switch is `AGENT_KILL_SWITCH=true` in
+the Render dashboard (Environment), or
+`POST /api/security-tools/governance/kill-switch` with an admin JWT.
