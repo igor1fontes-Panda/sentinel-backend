@@ -11,6 +11,7 @@ import {
   type CodecOp,
 } from "../services/programmingLanguages.js";
 import { mcpConnect, mcpCall } from "../services/mcpClient.js";
+import { searchWeb } from "../services/webSearch.js";
 import {
   listAssistants,
   getAssistant,
@@ -154,4 +155,18 @@ programmingRouter.get("/programming/tutorial/:slug", limiter, (req, res) => {
     return;
   }
   res.json(t);
+});
+
+programmingRouter.get("/programming/search", limiter, async (req, res) => {
+  const q = String(req.query.q || "").trim();
+  if (!q) {
+    res.status(400).json({ error: "Query is required (?q=...)" });
+    return;
+  }
+  try {
+    const report = await searchWeb(q, req.query.limit);
+    res.json(report);
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : "Search failed" });
+  }
 });
