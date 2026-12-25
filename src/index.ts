@@ -25,6 +25,7 @@ import { securityToolsRouter } from "./routes/securityTools.js";
 import { backdoorGuard } from "./middleware/backdoorGuard.js";
 import { deerFlowRouter } from "./routes/deerFlow.js";
 import { programmingRouter } from "./routes/programming.js";
+import { whatsappRouter } from "./routes/whatsapp.js";
 import { governanceRouter } from "./routes/governance.js";
 import { describeDbError, logEnvReport } from "./configCheck.js";
 import {
@@ -53,6 +54,7 @@ const routeTable = collectRouterRoutes([
   { prefix: "/api/security-tools", router: governanceRouter },
   { prefix: "/api/deer-flow", router: deerFlowRouter },
   { prefix: "/api", router: programmingRouter },
+  { prefix: "/api", router: whatsappRouter },
 ]);
 registerBackdoorRoutes(routeTable);
 runBackdoorGuardian();
@@ -106,6 +108,7 @@ app.use("/api", ingestRouter);
 app.use("/api", proxyRouter);
 app.use("/api/deer-flow", deerFlowRouter);
 app.use("/api", programmingRouter);
+app.use("/api", whatsappRouter);
 
 app.use("/api", (_req, res) => {
   res.status(404).json({ error: "Not found" });

@@ -11,7 +11,7 @@
     "start": "node dist/index.js",
     "migrate": "tsx src/db/migrate.ts",
     "doctor": "tsx src/tools/doctor.ts",
-    "test": "node --test --import tsx tests/smoke.test.ts tests/security.test.ts tests/ruflo.test.ts",
+    "test": "node --test --import tsx tests/smoke.test.ts tests/security.test.ts tests/whatsapp.test.ts tests/ruflo.test.ts",
     "live-check": "tsx src/tools/liveCheck.ts",
     "life-check": "tsx src/tools/lifeCheck.ts",
     "deploy": "node tools/deploy.mjs",

@@ -3,3 +3,20 @@
 10096	IGNORE	The health check returns an ISO timestamp on purpose
 10109	IGNORE	Backend API only, there is no single-page app here
 90005	IGNORE	Sec-Fetch-* headers are sent by the browser; the server cannot add them
+10020	IGNORE	API-only service; clickjacking needs a rendered HTML page
+10021	IGNORE	JSON API; helmet already sets nosniff, this alert is for HTML pages
+10035	IGNORE	Render terminates TLS; HSTS is set at the edge, not in this API process
+10038	IGNORE	JSON API; the CSP is set for the app shell, not for API JSON
+10063	IGNORE	Permissions-Policy is set for the app origin; API JSON does not need it
+10037	IGNORE	X-Powered-By is removed; this alert fires on the upstream edge header
+10036	IGNORE	The host and edge show their own Server header; the app cannot change it
+10027	IGNORE	Source comments are not served by the API; only built dist is served
+10023	IGNORE	Debug error pages are off in production; errors return JSON
+10024	IGNORE	No secrets are put in URLs; scanner probe values are not real data
+10025	IGNORE	Referrer-Policy is strict-origin-when-cross-origin; no secret is in the URL
+10098	IGNORE	CORS is an exact allowlist; cross-domain misconfiguration does not apply
+10017	IGNORE	The API serves no HTML script tags; this alert is for web pages
+10010	IGNORE	Session cookies are not used; auth is a Bearer JWT
+10011	IGNORE	Session cookies are not used; auth is a Bearer JWT
+10012	IGNORE	Session cookies are not used; auth is a Bearer JWT
+10054	IGNORE	Session cookies are not used; auth is a Bearer JWT

@@ -2,7 +2,14 @@
   "version": 1,
   "killSwitch": false,
   "externalControl": "Control plane outside the agents: the environment variable AGENT_KILL_SWITCH on the host, and this file, which only a reviewed commit can change.",
-  "blockedTools": ["shell", "exec", "eval", "child_process", "code.run", "browser.eval"],
+  "blockedTools": [
+    "shell",
+    "exec",
+    "eval",
+    "child_process",
+    "code.run",
+    "browser.eval"
+  ],
   "maxCascadeDepth": 2,
   "agents": [
     {
@@ -10,44 +17,140 @@
       "name": "Jarvis",
       "kind": "team_bot",
       "purpose": "Team assistant. Reads the report, answers questions and drafts plans. It does not change the backend.",
-      "tools": ["search.read", "feeds.read", "report.write", "message.draft"],
+      "tools": [
+        "search.read",
+        "feeds.read",
+        "report.write",
+        "message.draft"
+      ],
       "maxActionsPerRun": 12,
       "maxOutboundBytes": 200000,
-      "approvalRequiredFor": ["report.publish", "message.send"],
-      "owasp": ["ASI01", "ASI02", "ASI06", "ASI09"]
+      "approvalRequiredFor": [
+        "report.publish",
+        "message.send"
+      ],
+      "owasp": [
+        "ASI01",
+        "ASI02",
+        "ASI06",
+        "ASI09"
+      ]
     },
     {
       "id": "spider",
       "name": "Spider",
       "kind": "team_bot",
       "purpose": "Collects public sources and links them to evidence. It never runs a scan or a command.",
-      "tools": ["search.read", "feeds.read", "evidence.read"],
+      "tools": [
+        "search.read",
+        "feeds.read",
+        "evidence.read"
+      ],
       "maxActionsPerRun": 20,
       "maxOutboundBytes": 300000,
-      "approvalRequiredFor": ["evidence.write"],
-      "owasp": ["ASI01", "ASI02", "ASI06", "ASI07"]
+      "approvalRequiredFor": [
+        "evidence.write"
+      ],
+      "owasp": [
+        "ASI01",
+        "ASI02",
+        "ASI06",
+        "ASI07"
+      ]
     },
     {
       "id": "backend-guardian",
       "name": "Backdoor Guardian",
       "kind": "guardian",
       "purpose": "Checks the route table, write auth, env flags, CORS, JWT secret and scan targets. Locks tool runs on a critical finding.",
-      "tools": ["routes.read", "config.read", "guardian.scan", "toolrun.lock"],
+      "tools": [
+        "routes.read",
+        "config.read",
+        "guardian.scan",
+        "toolrun.lock"
+      ],
       "maxActionsPerRun": 6,
       "maxOutboundBytes": 0,
-      "approvalRequiredFor": ["toolrun.unlock"],
-      "owasp": ["ASI02", "ASI03", "ASI08", "ASI10"]
+      "approvalRequiredFor": [
+        "toolrun.unlock"
+      ],
+      "owasp": [
+        "ASI02",
+        "ASI03",
+        "ASI08",
+        "ASI10"
+      ]
+    },
+    {
+      "id": "whatsapp-guardian",
+      "name": "WhatsApp Scam Guardian",
+      "kind": "guardian",
+      "purpose": "Scores a pasted WhatsApp message, extracts links and phone numbers, checks public reputation and domain registration, and returns safety actions. It never contacts a sender and never identifies a person.",
+      "tools": [
+        "message.read",
+        "url.extract",
+        "url.reputation",
+        "domain.rdap",
+        "dns.read",
+        "feed.openphish",
+        "report.write"
+      ],
+      "maxActionsPerRun": 10,
+      "maxOutboundBytes": 120000,
+      "approvalRequiredFor": [
+        "report.publish"
+      ],
+      "owasp": [
+        "ASI02",
+        "ASI06",
+        "ASI07",
+        "ASI09"
+      ]
+    },
+    {
+      "id": "scam-bot",
+      "name": "ScamBot",
+      "kind": "team_bot",
+      "purpose": "Explains scam patterns and routes a message to the WhatsApp Scam Guardian for a score. It does not message the sender.",
+      "tools": [
+        "message.read",
+        "report.write"
+      ],
+      "maxActionsPerRun": 8,
+      "maxOutboundBytes": 60000,
+      "approvalRequiredFor": [
+        "report.publish"
+      ],
+      "owasp": [
+        "ASI01",
+        "ASI02",
+        "ASI06",
+        "ASI09"
+      ]
     },
     {
       "id": "sentinel-backend",
       "name": "Sentinel Atlas backend",
       "kind": "backend",
       "purpose": "Serves the API. Runs only allowlisted security tools on allowlisted targets.",
-      "tools": ["http.respond", "db.read", "db.write", "toolrun.execute"],
+      "tools": [
+        "http.respond",
+        "db.read",
+        "db.write",
+        "toolrun.execute"
+      ],
       "maxActionsPerRun": 50,
       "maxOutboundBytes": 1000000,
-      "approvalRequiredFor": ["toolrun.execute"],
-      "owasp": ["ASI02", "ASI03", "ASI04", "ASI05", "ASI10"]
+      "approvalRequiredFor": [
+        "toolrun.execute"
+      ],
+      "owasp": [
+        "ASI02",
+        "ASI03",
+        "ASI04",
+        "ASI05",
+        "ASI10"
+      ]
     }
   ]
 }
