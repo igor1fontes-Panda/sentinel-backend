@@ -449,8 +449,8 @@ async function checkUrlhaus(url: string): Promise<ReputationTrace> {
   try {
     const res = await fetch("https://urlhaus-api.abuse.ch/v1/url/", {
       method: "POST",
-      headers: { "Auth-Key": key, "Content-Type": "application/json" },
-      body: JSON.stringify({ url }),
+      headers: { "Auth-Key": key, "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ url }).toString(),
       signal: timeoutSignal(7000),
     });
     const text = await res.text();
