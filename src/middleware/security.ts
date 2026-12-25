@@ -13,22 +13,23 @@ export const helmetMiddleware = helmet({
       imgSrc: ["'self'", "data:"],
       connectSrc: ["'self'"],
       frameAncestors: ["'none'"],
+      objectSrc: ["'none'"],
       baseUri: ["'self'"],
       formAction: ["'self'"],
-      objectSrc: ["'none'"],
+      upgradeInsecureRequests: [],
     },
   },
+  crossOriginOpenerPolicy: { policy: "same-origin" },
+  crossOriginResourcePolicy: { policy: "cross-origin" },
+  referrerPolicy: { policy: "strict-origin-when-cross-origin" },
+  hsts: { maxAge: 31536000, includeSubDomains: true, preload: false },
 });
 
-// Helmet does not set Permissions-Policy; add a restrictive one explicitly.
-export function permissionsPolicyMiddleware(
-  _req: Request,
-  res: Response,
-  next: NextFunction,
-) {
+// Permissions-Policy (helmet v7 has no built-in helper).
+export function permissionsPolicyMiddleware(_req: Request, res: Response, next: NextFunction) {
   res.setHeader(
     "Permissions-Policy",
-    "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+    "geolocation=(), microphone=(), camera=(), payment=(), usb=()",
   );
   next();
 }
@@ -59,21 +60,8 @@ export function errorHandler(
   _next: NextFunction,
 ) {
   if (res.headersSent) return;
-  const e = err as {
-    status?: number;
-    statusCode?: number;
-    type?: string;
-    message?: string;
-  };
-  const status =
-    e.status ??
-    e.statusCode ??
-    (e.type === "entity.too.large"
-      ? 413
-      : e.type === "entity.parse.failed"
-        ? 400
-        : 500);
-  const message =
-    status >= 500 ? "Internal server error" : e.message || "Bad request";
+  const e = err as { status?: number; statusCode?: number; type?: string; message?: string };
+  const status = e.status ?? e.statusCode ?? (e.type === "entity.too.large" ? 413 : e.type === "entity.parse.failed" ? 400 : 500);
+  const message = status >= 500 ? "Internal server error" : (e.message || "Bad request");
   res.status(status).json({ error: message });
 }
