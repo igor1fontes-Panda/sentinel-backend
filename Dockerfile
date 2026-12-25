@@ -6,6 +6,14 @@ FROM node:24-slim AS builder
 
 WORKDIR /app
 
+# Build tools for native modules (better-sqlite3 compiles when no prebuild
+# exists for this Node version). The runtime stage does not need them.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3 \
+    make \
+    g++ \
+    && rm -rf /var/lib/apt/lists/*
+
 # Copy package files
 COPY package*.json ./
 RUN npm install --production=false
