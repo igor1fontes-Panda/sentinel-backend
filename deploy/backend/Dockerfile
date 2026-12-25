@@ -6,6 +6,10 @@ FROM node:24-slim AS builder
 
 WORKDIR /app
 
+# Build tools for native modules (better-sqlite3)
+RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ \
+    && rm -rf /var/lib/apt/lists/*
+
 # Copy package files
 COPY package*.json ./
 RUN npm install --production=false
@@ -21,7 +25,7 @@ FROM node:24-slim
 
 WORKDIR /app
 
-# Install runtime tools from Debian packages (real, maintained binaries).
+# Install rx packages (needed by tshark package).
 # tshark package also provides capinfos.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
