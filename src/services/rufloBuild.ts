@@ -12,6 +12,7 @@ import {
   isKillSwitchEngaged,
 } from "./agentGovernance.js";
 import { runBackdoorGuardian } from "./backdoorGuardian.js";
+import { whatsappGuardChallenge } from "./whatsappGuard.js";
 import { config } from "../config.js";
 import { sha256 } from "../utils/hash.js";
 
@@ -145,6 +146,16 @@ const BOT_CHECKS: Record<
       detail: ok
         ? "policy loaded, kill switch off"
         : loaded.errors.join(" ") || "kill switch on",
+    };
+  },
+  ScamBot: async () => {
+    const r = whatsappGuardChallenge();
+    const bad = r.checks.filter((c) => c.state !== "pass").map((c) => c.id);
+    return {
+      ok: r.ok,
+      detail: r.ok
+        ? `${r.checks.length} scam-guard checks pass`
+        : `open: ${bad.join(", ")}`,
     };
   },
 };

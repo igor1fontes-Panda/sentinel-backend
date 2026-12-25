@@ -13,15 +13,15 @@ test("rufloBuildStatus reports real agent counts", async () => {
   invalidateRufloAgentCache();
   const s = await rufloBuildStatus();
   assert.equal(s.ok, true);
-  assert.equal(s.bots, 6);
-  assert.equal(s.assistants, 2);
-  assert.ok(s.agents >= 9, "expected at least 9 agents");
+  assert.equal(s.bots, 7);
+  assert.equal(s.assistants, 3);
+  assert.ok(s.agents >= 11, "expected at least 11 agents");
 });
 
 test("listRufloAgents computes status from real checks", async () => {
   invalidateRufloAgentCache();
   const agents = await listRufloAgents(true);
-  assert.equal(agents.length, 9);
+  assert.equal(agents.length, 11);
   const names = agents.map((a) => a.name);
   for (const n of [
     "FeedBot",
@@ -30,6 +30,8 @@ test("listRufloAgents computes status from real checks", async () => {
     "GuardianBot",
     "AwarenessBot",
     "ManagerBot",
+    "ScamBot",
+    "Sentinel",
   ]) {
     assert.ok(names.includes(n), `missing ${n}`);
   }
@@ -56,7 +58,7 @@ test("runRufloSwarm returns a real consensus report", async () => {
   assert.ok(report.votes.length >= 8, "expected at least 8 votes");
   assert.equal(typeof report.dbOk, "boolean");
   assert.equal(typeof report.assistantChallenge.ok, "boolean");
-  assert.equal(report.agents.length, 9);
+  assert.equal(report.agents.length, 11);
 });
 
 test("runRufloSwarm refreshes the agent cache", async () => {
