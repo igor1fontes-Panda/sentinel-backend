@@ -210,15 +210,19 @@ export function extractIndicators(text: string): Indicator[] {
   const withoutEmails = input.replace(emailRe, " ");
 
   const urlRe = /\bhttps?:\/\/[^\s<>"'`]+/gi;
+  let withoutUrls = withoutEmails;
   for (const m of withoutEmails.matchAll(urlRe)) {
     const parsed = parseUrl(m[0]);
-    if (parsed) push({ type: "url", value: parsed.url, host: parsed.host });
+    if (!parsed) continue;
+    push({ type: "url", value: parsed.url, host: parsed.host });
+    withoutUrls = withoutUrls.replace(m[0], " ");
   }
 
   const bareRe = /\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}(?:\/[^\s<>"'`]*)?/gi;
-  for (const m of withoutEmails.matchAll(bareRe)) {
+  for (const m of withoutUrls.matchAll(bareRe)) {
     const raw = m[0];
     if (emails.has(raw.toLowerCase())) continue;
+    // Skip common file names and version strings.
     if (/\.(js|css|json|png|jpg|jpeg|gif|svg|txt|pdf|mp4|mp3|zip|exe|apk)$/i.test(raw) && !raw.includes("/")) continue;
     const parsed = parseUrl(raw);
     if (parsed) push({ type: "url", value: parsed.url, host: parsed.host });
