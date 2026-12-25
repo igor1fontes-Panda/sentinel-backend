@@ -29,6 +29,7 @@ flowchart LR
   RUFLO --> DB
   BE --> MCP[MCP client<br/>src/services/mcpClient.ts]
   BE --> GUARD[Backdoor Guardian<br/>src/services/backdoorGuardian.ts]
+  BE --> WA[WhatsApp scam guard<br/>src/services/whatsappGuard.ts]
   BE --> GOV[Agent governance<br/>src/services/agentGovernance.ts]
   BE --> DEER[DeerFlow bridge<br/>src/services/deerFlow.ts]
   GUARD --> GOV
@@ -41,6 +42,9 @@ flowchart LR
 3. Swarm runs bot checks, assistant challenge, one feed check, DB check in parallel.
 4. Each vote is real (process memory, challenge result, HTTP feed, `SELECT 1`).
 5. Consensus is computed from real votes; no simulated data.
+6. Frontend calls `POST /api/whatsapp/analyze` with a JWT and `consent:true`;
+   the guard returns a score and a public infrastructure trace. It never reads
+   WhatsApp or contacts a sender.
 
 ## Reconstruction steps
 

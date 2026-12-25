@@ -47,6 +47,8 @@ Dashboard → `sentinel-atlas` → Environment. Values come from your Neon proje
 | `CORS_ORIGINS` | yes | `https://sentinel-atlas-if.freebuff.site,https://sentinel-atlas-v2-nszzj3-preview.freebuff.site` |
 | `APP_ORIGIN` | yes | `https://sentinel-atlas-if.freebuff.site` |
 | `MIGRATE_STRICT` | no | `false` keeps the API up when the database is down |
+| `ABUSECH_AUTH_KEY` | no | free abuse.ch key for the URLhaus check in the WhatsApp analyzer; without it the report says `not_checked` |
+| `OPENPHISH_FEED_URL` | no | override the keyless OpenPhish feed URL (default `https://openphish.com/feed.txt`) |
 
 Never put these in the Dockerfile, a commit or a chat message. The Render API key
 needs the `env_vars` scope to change them from a script; a deploy-only key gets
@@ -64,8 +66,7 @@ The script does the whole runbook. First it reads `DATABASE_URL` from the local
 `.env` and runs `npm run life-check` in database mode. When that check fails, the
 script stops with exit code 1 and no deploy starts, so no build minutes are
 spent. Then it starts the deploy, prints the status, prints the app log lines
-when the deploy fails, and runs the life check on the live URL. Exit code 0
-means live and healthy.
+when the deploy fails, and runs the life check on the live URL.
 
 Set `DEPLOY_SKIP_DB_CHECK=1` to skip the database check. Use `ENV_FILE` to read
 another env file. If the file has no `DATABASE_URL`, the script says so and
@@ -141,3 +142,15 @@ described in `docs/SECURITY_ARCHITECTURE.md`. Run the local gates with
 `npm run security:local`. The agent kill switch is `AGENT_KILL_SWITCH=true` in
 the Render dashboard (Environment), or
 `POST /api/security-tools/governance/kill-switch` with an admin JWT.
+
+## SQLite fallback (no DATABASE_URL)
+
+When `DATABASE_URL` is empty, the backend uses an embedded SQLite file (`./dev.db`)
+with the same schema (see `src/db/schema.sqlite.sql`). No keys or paid services
+are required; health returns `db:true` and auth (register/login/JWT) works.
+
+Limits:
+- Render's filesystem is ephemeral: data is lost on redeploy, restart or instance
+  sleep/wake. Use this mode for demos or when no PostgreSQL is available.
+- For persistent data, set `DATABASE_URL` to a free PostgreSQL (Neon or Supabase)
+  and redeploy; the backend switches to PostgreSQL automatically.

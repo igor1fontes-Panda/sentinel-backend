@@ -14,11 +14,12 @@ No result is invented.
 | Dependency | `npm audit` blocks HIGH and CRITICAL in runtime packages | `.github/workflows/ci.yml` (job `supply-chain`) |
 | Dependency | CycloneDX SBOM from the real lockfile, kept as an artifact | `tools/security/sbom.mjs` |
 | Dependency | Trivy blocks CRITICAL vulnerabilities in the SBOM components | `.github/workflows/ci.yml` (job `supply-chain`) |
-| Pre-production | DAST with the ZAP baseline against the built app | `.github/workflows/ci.yml` (job `dast`) |
+| Pre-production | DAST with ZAP automation against the built app; High findings block | `.github/workflows/ci.yml` (job `dast`) |
 | Runtime | Default-deny guard, write auth, probe paths | `src/middleware/backdoorGuard.ts` |
 | Runtime | Backdoor Guardian: routes, env flags, CORS, JWT, targets | `src/services/backdoorGuardian.ts` |
 | Runtime | Circuit breaker: fail fast while the API recovers | `src/services/circuitBreaker.ts`, `src/middleware/resilience.ts` |
 | Runtime | Agent governance and kill switch (ASI01–ASI10) | `src/services/agentGovernance.ts`, `config/agent-policy.json` |
+| Runtime | WhatsApp scam analyzer: rules, RDAP, DNS, geolocation, OpenPhish, optional URLhaus | `src/services/whatsappGuard.ts` |
 | Deploy | Database check before the build, rollback after a bad deploy | `tools/deploy.mjs` |
 
 ## 2. The commit gate
@@ -43,9 +44,10 @@ npm run security:local
 ## 3. Pre-production (DAST)
 
 The `dast` job builds the exact commit, starts it in production mode with no
-database, waits for `/api/health`, and runs the ZAP baseline scan. A finding at
-Medium or higher fails the job. Accepted noise lives in `.zap/rules.tsv` with a
-reason on each line.
+database, waits for `/api/health`, and runs the ZAP baseline scan. A **High**
+finding fails the job (`-m 3` and `fail_action: true`). Medium and Low findings
+stay in the report but do not block every push. Accepted noise lives in
+`.zap/rules.tsv` with a reason on each line.
 
 The scan runs against a real server of this commit. It does not run against the
 live service.
@@ -89,7 +91,22 @@ Two handles sit outside the agents:
 The Backdoor Guardian lock is a third handle: while a critical check fails,
 security tool runs answer 503.
 
-## 5. Self-healing
+## 5. WhatsApp scam defense
+
+The backend exposes `POST /api/whatsapp/analyze` for text the user chooses to
+paste from a WhatsApp message. It needs a JWT and `consent: true`. The analyzer
+runs a local rule engine, extracts links, phone numbers, email addresses and
+crypto wallets, and traces each link with RDAP, DNS, IP geolocation and the
+keyless OpenPhish feed. URLhaus is optional and needs a free `ABUSECH_AUTH_KEY`.
+
+The report returns a 0–100 score, a verdict, the reasons, the public
+infrastructure trace, safety actions and a legal disclaimer. It never contacts a
+sender and never identifies a person. `Sentinel` is the guardian persona and
+`ScamBot` is the team bot. `config/agent-policy.json` registers
+`whatsapp-guardian` and `scam-bot`. The full design, research and limits are in
+`docs/WHATSAPP_SCAM_DEFENSE.md`.
+
+## 6. Self-healing
 
 | Event | What happens without a person |
 |---|---|
@@ -101,13 +118,14 @@ security tool runs answer 503.
 
 Turn the rollback off with `DEPLOY_AUTO_ROLLBACK=0`.
 
-## 6. Challenge of this change
+## 7. Challenge of this change
 
 A real review has to say where this can hurt. These are the weak points:
 
-1. **The DAST job costs minutes and can block a good commit.** ZAP reports
-   Medium findings on headers and version strings. Each new rule needs a line in
-   `.zap/rules.tsv` with a reason, or the gate becomes noise and people ignore it.
+1. **The DAST job costs minutes and can block a good commit.** The gate now
+   fails on High only, so header and version noise does not stop every push.
+   Each new noisy rule still needs a line in `.zap/rules.tsv` with a reason, or
+   the report becomes noise and people ignore it.
 2. **Semgrep can block on a false positive.** The gate uses ERROR severity only,
    which keeps the noise low, but a new rule pack can still surprise a commit.
    The fix is a rule exclusion with a comment, never a lower severity.
@@ -132,9 +150,11 @@ A real review has to say where this can hurt. These are the weak points:
    It does not find a bad Dockerfile. Image scanning and a signed image are the
    next step, and they need a registry.
 
-## 7. What this does not do
+## 8. What this does not do
 
 - No exploit runs, no payloads, no live packet capture. The tools stay read-only
   and allowlisted.
+- No automatic reading of WhatsApp chats and no contact with a sender. The
+  WhatsApp analyzer works only on text the user pastes.
 - No secret is printed, committed or sent to the API. Reports show names only.
 - No test writes to the production database.
