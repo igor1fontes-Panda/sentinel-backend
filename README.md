@@ -106,3 +106,13 @@ deploy/               Dockerfile e render.yaml alternativos
 ---
 
 FONTES AI — Technology & Innovation Portfolio 2026
+
+## TypeScript 7.1 e validação de propostas
+
+O projecto usa TypeScript 7.1.2. Os agentes podem validar uma alteração proposta antes de a gravar no ficheiro, com a API de compilador do TypeScript 7.1 (`typescript/sync` e `typescript/fs`):
+
+```bash
+npm run check:proposal -- proposal.json
+```
+
+`proposal.json` é `{ "caminho/ficheiro.ts": "conteúdo completo novo" }`. O script `scripts/ts-check-proposal.mjs` carrega o projecto real pelo `tsconfig.json`, aplica uma camada em memória e mostra só os erros novos. Não escreve nada no disco. Código 0 sem erros, 1 com erros, 2 erro de uso. Ver `AGENTS.md`.

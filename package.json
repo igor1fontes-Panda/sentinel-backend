@@ -23,7 +23,8 @@
     "temporal:start": "tsx temporal/starter.mjs",
     "temporal:test": "node temporal/check.mjs",
     "lint": "prettier --check \"src/services/rufloBuild.ts\" \"src/routes/programming.ts\" \"tests/ruflo.test.ts\"",
-    "lint:all": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\""
+    "lint:all": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\"",
+    "check:proposal": "node scripts/ts-check-proposal.mjs"
   },
   "dependencies": {
     "@neon/config": "^1.16.0",
@@ -53,6 +54,6 @@
     "@types/pg": "^8.11.0",
     "prettier": "^3.10.3",
     "tsx": "^4.19.0",
-    "typescript": "^5.6.0"
+    "typescript": "^7.1.2"
   }
 }
