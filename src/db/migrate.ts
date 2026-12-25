@@ -1,27 +1,22 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { pool } from "./pool.js";
+import { applySchema, migrationFile, pool } from "./pool.js";
 import { logger } from "../logger.js";
 import { describeDbError, logEnvReport, startupHelp } from "../configCheck.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 async function main() {
-  const sqlPath = path.resolve(__dirname, "schema.sql");
+  const sqlPath = path.resolve(__dirname, migrationFile());
   const sql = fs.readFileSync(sqlPath, "utf8");
-  const client = await pool.connect();
   try {
-    await client.query("BEGIN");
-    await client.query(sql);
-    await client.query("COMMIT");
-    logger.info("Migration applied successfully");
+    await applySchema(sql);
+    logger.info({ schema: path.basename(sqlPath) }, "Migration applied successfully");
   } catch (err) {
-    await client.query("ROLLBACK");
     logger.error({ err }, "Migration failed");
     throw err;
   } finally {
-    client.release();
     await pool.end();
   }
 }

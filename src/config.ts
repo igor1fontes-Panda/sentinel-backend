@@ -1,4 +1,17 @@
 import "dotenv/config";
+import { randomBytes } from "node:crypto";
+
+// A random secret keeps the API usable without keys, but every restart then
+// invalidates the tokens. JWT_SECRET should be set in production.
+const jwtSecret = (() => {
+  const fromEnv = process.env.JWT_SECRET?.trim();
+  if (fromEnv) return fromEnv;
+  if ((process.env.NODE_ENV ?? "development") === "production") {
+    console.warn("JWT_SECRET is not set: using a random secret, sessions end on restart");
+    return randomBytes(32).toString("hex");
+  }
+  return "dev-only-insecure-secret";
+})();
 
 export const config = {
   nodeEnv: process.env.NODE_ENV ?? "development",
@@ -11,7 +24,7 @@ export const config = {
     .filter(Boolean),
   rateLimitWindowMs: Number(process.env.RATE_LIMIT_WINDOW_MS ?? 60000),
   rateLimitMax: Number(process.env.RATE_LIMIT_MAX ?? 120),
-  jwtSecret: process.env.JWT_SECRET ?? "change-me-in-production",
+  jwtSecret,
   appOrigin: process.env.APP_ORIGIN ?? "http://localhost:3000",
   googleClientId: process.env.GOOGLE_CLIENT_ID ?? "",
   googleClientSecret: process.env.GOOGLE_CLIENT_SECRET ?? "",

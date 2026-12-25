@@ -34,12 +34,18 @@ authRouter.post("/auth/register", async (req, res, next) => {
         role = "viewer";
       }
     }
+    // Bootstrap: while the table is empty, the first account may pick its own
+    // role, so the operator can create the admin without another admin.
+    const countResult = await pool.query("SELECT COUNT(*) AS n FROM users");
+    const userCount = Number(countResult.rows[0]?.n ?? 0);
+    if (userCount === 0) role = body.role ?? "admin";
+
     const hash = await bcrypt.hash(body.password, 10);
     const r = await pool.query(
-      `INSERT INTO users (email, name, password_hash, role)
-       VALUES ($1,$2,$3,$4)
+      `INSERT INTO users (id, email, name, password_hash, role)
+       VALUES ($1,$2,$3,$4,$5)
        RETURNING id, email, name, role`,
-      [body.email, body.name ?? null, hash, role],
+      [crypto.randomUUID(), body.email, body.name ?? null, hash, role],
     );
     const user = r.rows[0];
     const token = signToken({ id: user.id, email: user.email, role: user.role });

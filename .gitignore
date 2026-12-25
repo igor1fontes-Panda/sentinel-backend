@@ -5,3 +5,8 @@ node_modules/
 sbom.cdx.json
 .zap/generated/
 reports/
+dist/
+data/
+*.db
+*.db-wal
+*.db-shm

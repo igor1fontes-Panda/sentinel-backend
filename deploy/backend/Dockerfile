@@ -2,7 +2,7 @@
 # Build: docker build -f Dockerfile -t sentinel-backend .
 # Run:   docker run -p 3000:3000 --env-file .env sentinel-backend
 
-FROM node:20-slim AS builder
+FROM node:24-slim AS builder
 
 WORKDIR /app
 
@@ -13,10 +13,11 @@ RUN npm install --production=false
 # Copy source
 COPY src/ ./src/
 COPY tsconfig.json ./
+COPY tools/copy-schema.mjs ./tools/copy-schema.mjs
 RUN npm run build
 
 # Production stage
-FROM node:20-slim
+FROM node:24-slim
 
 WORKDIR /app
 
@@ -33,6 +34,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Copy built files and dependencies
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/src/db/schema.sql ./dist/db/schema.sql
+COPY --from=builder /app/src/db/schema.sqlite.sql ./dist/db/schema.sqlite.sql
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/package.json ./
 # Agent governance policy. The governance report fails when it is missing.
@@ -89,5 +91,5 @@ ENV BACKDOOR_GUARDIAN_ENABLED=true
 ENV BACKDOOR_GUARDIAN_INTERVAL_MIN=30
 
 # Start the API server (migration runs on first start via entrypoint)
-ENTRYPOINT ["sh", "-c", "node dist/db/migrate.js && node dist/index.js"]
+ENTRYPOINT ["sh", "-c", "node dist/db/migrate.js; node dist/index.js"]
 CMD ["node", "dist/index.js"]

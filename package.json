@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/index.ts",
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node tools/copy-schema.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "start": "node dist/index.js",
     "migrate": "tsx src/db/migrate.ts",
@@ -33,6 +33,7 @@
     "@temporalio/worker": "1.26.0",
     "@temporalio/workflow": "1.26.0",
     "bcryptjs": "^3.0.3",
+    "better-sqlite3": "^13.2.0",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.21.0",
@@ -55,5 +56,8 @@
     "prettier": "^3.10.3",
     "tsx": "^4.19.0",
     "typescript": "^7.1.2"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }
