@@ -33,6 +33,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     unzip \
     nmap \
     tshark \
+    yara \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy built files and dependencies
@@ -48,21 +49,21 @@ COPY config/ ./config/
 RUN mkdir -p /app/tools/bin
 
 # nuclei
-RUN curl -fsSL https://github.com/projectdiscovery/nuclei/releases/download/v3.3.0/nuclei_3.3.0_linux_amd64.zip -o /tmp/nuclei.zip \
+RUN curl -fsSL https://github.com/projectdiscovery/nuclei/releases/download/v3.11.1/nuclei_3.11.1_linux_amd64.zip -o /tmp/nuclei.zip \
     && unzip -q /tmp/nuclei.zip -d /tmp/nuclei_extract \
     && cp /tmp/nuclei_extract/nuclei /app/tools/bin/nuclei \
     && chmod +x /app/tools/bin/nuclei \
     && rm -rf /tmp/nuclei.zip /tmp/nuclei_extract
 
 # subfinder
-RUN curl -fsSL https://github.com/projectdiscovery/subfinder/releases/download/v2.6.7/subfinder_2.6.7_linux_amd64.zip -o /tmp/subfinder.zip \
+RUN curl -fsSL https://github.com/projectdiscovery/subfinder/releases/download/v2.17.0/subfinder_2.17.0_linux_amd64.zip -o /tmp/subfinder.zip \
     && unzip -q /tmp/subfinder.zip -d /tmp/subfinder_extract \
     && cp /tmp/subfinder_extract/subfinder /app/tools/bin/subfinder \
     && chmod +x /app/tools/bin/subfinder \
     && rm -rf /tmp/subfinder.zip /tmp/subfinder_extract
 
 # httpx
-RUN curl -fsSL https://github.com/projectdiscovery/httpx/releases/download/v1.6.0/httpx_1.6.0_linux_amd64.zip -o /tmp/httpx.zip \
+RUN curl -fsSL https://github.com/projectdiscovery/httpx/releases/download/v1.13.1/httpx_1.13.1_linux_amd64.zip -o /tmp/httpx.zip \
     && unzip -q /tmp/httpx.zip -d /tmp/httpx_extract \
     && cp /tmp/httpx_extract/httpx /app/tools/bin/httpx \
     && chmod +x /app/tools/bin/httpx \
@@ -83,6 +84,16 @@ ENV NUCLEI_BIN=/app/tools/bin/nuclei
 ENV SUBFINDER_BIN=/app/tools/bin/subfinder
 ENV HTTPX_BIN=/app/tools/bin/httpx
 ENV TRIVY_BIN=/app/tools/bin/trivy
+
+# radare2 6.2.6 from official GitHub release deb (apt resolves deps)
+RUN curl -fsSL https://github.com/radareorg/radare2/releases/download/6.2.6/radare2_6.2.6_amd64.deb -o /tmp/radare2.deb \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends /tmp/radare2.deb \
+    && rm -f /tmp/radare2.deb \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV RABIN2_BIN=/usr/bin/rabin2
+ENV YARA_BIN=/usr/bin/yara
 
 EXPOSE 3000
 

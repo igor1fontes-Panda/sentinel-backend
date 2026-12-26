@@ -35,7 +35,6 @@ export const config = {
       .map((s) => s.trim())
       .filter(Boolean),
     maxUploadBytes: Number(process.env.SECURITY_TOOLS_MAX_UPLOAD_BYTES ?? 4 * 1024 * 1024),
-    ghidraHome: process.env.GHIDRA_HOME ?? "",
     nucleiBin: process.env.NUCLEI_BIN ?? "",
     subfinderBin: process.env.SUBFINDER_BIN ?? "",
     httpxBin: process.env.HTTPX_BIN ?? "",

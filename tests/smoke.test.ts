@@ -5,7 +5,6 @@ import { isPrivateIp } from "../src/utils/ssrf.js";
 import {
   validateScanTarget,
   buildNmapArgs,
-  sanitizeMsfQuery,
   safeFileName,
   parseNmapXml,
 } from "../src/services/securityTools.js";
@@ -54,14 +53,6 @@ test("nmap args stay in safe scan modes", () => {
   assert.equal(safe.includes("--script"), true);
   assert.equal(safe.includes("safe and not external"), true);
   assert.equal(safe.some((a) => a === "-A" || a === "--script=all"), false);
-});
-
-test("metasploit query rejects shell and console metacharacters", () => {
-  assert.equal(sanitizeMsfQuery("type:auxiliary smb").ok, true);
-  assert.equal(sanitizeMsfQuery("x; exit").ok, false);
-  assert.equal(sanitizeMsfQuery("x`id`").ok, false);
-  assert.equal(sanitizeMsfQuery("x\ny").ok, false);
-  assert.equal(sanitizeMsfQuery("-x foo").ok, false);
 });
 
 test("upload file names cannot use paths", () => {

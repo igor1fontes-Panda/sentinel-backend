@@ -1,5 +1,6 @@
 import { pool } from "../db/pool.js";
 import { logger } from "../logger.js";
+import { egressFetch } from "./egressRegistry.js";
 
 export interface FeedDef {
   name: string;
@@ -71,10 +72,15 @@ export async function checkFeed(feed: FeedDef): Promise<FeedCheckResult> {
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15000);
-    const res = await fetch(feed.endpoint, {
-      signal: controller.signal,
-      headers: { "User-Agent": "sentinel-backend/0.1" },
-    });
+    let res: Response;
+    try {
+      res = await egressFetch("feed:" + feed.name, feed.endpoint, {
+        signal: controller.signal,
+        headers: { "User-Agent": "sentinel-backend/0.1" },
+      }, 15000);
+    } finally {
+      clearTimeout(timeout);
+    }
     clearTimeout(timeout);
     const latencyMs = Date.now() - start;
     if (!res.ok) {

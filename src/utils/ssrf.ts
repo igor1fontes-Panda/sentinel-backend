@@ -1,5 +1,6 @@
 import dns from "node:dns/promises";
 import net from "node:net";
+import { egressFetch } from "../services/egressRegistry.js";
 
 export function isPrivateIp(ip: string): boolean {
   if (net.isIP(ip) === 4) {
@@ -41,6 +42,7 @@ export async function isSafeUrl(raw: string): Promise<{ safe: boolean; reason?: 
   // Resolve and check IP
   try {
     const addrs = await dns.lookup(host, { all: true });
+    // recorded as a dns egress observation by callers of safeFetch? keep lightweight
     for (const a of addrs) {
       if (isPrivateIp(a.address)) {
         return { safe: false, reason: "Resolves to private IP" };
@@ -60,7 +62,12 @@ export async function safeFetch(url: string, init?: RequestInit, timeoutMs = 150
   const controller = new AbortController();
   const t = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(url, { ...init, signal: controller.signal });
+    const h = new URL(url).host.toLowerCase();
+    let sid = h;
+    if (h.includes("sans.edu")) sid = "sans-dshield";
+    else if (h.includes("usgs.gov")) sid = "usgs";
+    else if (h.includes("recentbreaches")) sid = "recent-breaches";
+    return await egressFetch(sid, url, { ...init, signal: controller.signal }, timeoutMs);
   } finally {
     clearTimeout(t);
   }

@@ -38,16 +38,17 @@ export interface NmapHost {
   ports: NmapPort[];
 }
 
-export function toolCommand(name: "nmap" | "tshark" | "capinfos" | "msfconsole" | "nuclei" | "subfinder" | "httpx" | "trivy"): string {
+export function toolCommand(name: "nmap" | "tshark" | "capinfos" | "nuclei" | "subfinder" | "httpx" | "trivy" | "rabin2" | "yara"): string {
   const envKey = {
     nmap: "NMAP_BIN",
     tshark: "TSHARK_BIN",
     capinfos: "CAPINFOS_BIN",
-    msfconsole: "MSFCONSOLE_BIN",
     nuclei: "NUCLEI_BIN",
     subfinder: "SUBFINDER_BIN",
     httpx: "HTTPX_BIN",
     trivy: "TRIVY_BIN",
+    rabin2: "RABIN2_BIN",
+    yara: "YARA_BIN",
   }[name];
   return process.env[envKey] || name;
 }
@@ -120,7 +121,7 @@ const toolCache = new Map<string, { at: number; value: ToolInfo }>();
 const TOOL_CACHE_MS = 5 * 60 * 1000;
 
 async function detectTool(
-  name: "nmap" | "tshark" | "capinfos" | "msfconsole" | "nuclei" | "subfinder" | "httpx" | "trivy",
+  name: "nmap" | "tshark" | "capinfos" | "nuclei" | "subfinder" | "httpx" | "trivy" | "rabin2" | "yara",
   versionArgs: string[],
 ): Promise<ToolInfo> {
   const command = toolCommand(name);
@@ -142,43 +143,19 @@ async function detectTool(
   return value;
 }
 
-export async function ghidraStatus(): Promise<ToolInfo> {
-  const home = config.securityTools.ghidraHome;
-  if (!home) {
-    return {
-      available: false,
-      command: "analyzeHeadless",
-      version: "",
-      detail: "Set GHIDRA_HOME on the backend host to the Ghidra install folder",
-    };
-  }
-  const launcher = path.join(home, "support", "analyzeHeadless");
-  try {
-    await fs.access(launcher);
-    return { available: true, command: launcher, version: "analyzeHeadless" };
-  } catch {
-    return {
-      available: false,
-      command: launcher,
-      version: "",
-      detail: "analyzeHeadless was not found under GHIDRA_HOME/support",
-    };
-  }
-}
-
 export async function toolStatuses(): Promise<Record<string, ToolInfo>> {
-  const [nmap, tshark, capinfos, msfconsole, ghidra, nuclei, subfinder, httpx, trivy] = await Promise.all([
+  const [nmap, tshark, capinfos, nuclei, subfinder, httpx, trivy, rabin2, yara] = await Promise.all([
     detectTool("nmap", ["--version"]),
     detectTool("tshark", ["--version"]),
     detectTool("capinfos", ["-v"]),
-    detectTool("msfconsole", ["--version"]),
-    ghidraStatus(),
     detectTool("nuclei", ["--version"]),
     detectTool("subfinder", ["-version"]),
     detectTool("httpx", ["-version"]),
     detectTool("trivy", ["--version"]),
+    detectTool("rabin2", ["-v"]),
+    detectTool("yara", ["--version"]),
   ]);
-  return { nmap, tshark, capinfos, msfconsole, ghidra, nuclei, subfinder, httpx, trivy };
+  return { nmap, tshark, capinfos, nuclei, subfinder, httpx, trivy, rabin2, yara };
 }
 
 export function validateScanTarget(
@@ -208,19 +185,6 @@ export function buildNmapArgs(target: string, mode: "inventory" | "safe_scripts"
   if (mode === "safe_scripts") args.push("--script", "safe and not external");
   args.push(target);
   return args;
-}
-
-export function sanitizeMsfQuery(query: string): { ok: boolean; query?: string; reason?: string } {
-  const raw = String(query || "").trim();
-  if (/[\r\n\t\x00-\x1f]/.test(raw)) return { ok: false, reason: "Search query has control characters" };
-  const q = raw.replace(/ +/g, " ");
-  if (!q) return { ok: false, reason: "Search query is required" };
-  if (q.length > 80) return { ok: false, reason: "Search query is too long (max 80)" };
-  if (q.startsWith("-")) return { ok: false, reason: "Search query must not start with a dash" };
-  if (!/^[A-Za-z0-9 _.:/-]+$/.test(q)) {
-    return { ok: false, reason: "Search query has unsupported characters" };
-  }
-  return { ok: true, query: q };
 }
 
 export function safeFileName(raw: string, allowedExt: RegExp): { ok: boolean; name?: string; reason?: string } {
