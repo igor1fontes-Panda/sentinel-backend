@@ -205,6 +205,7 @@ test("requireRole allows admin and analyst and blocks viewer and guests", () => 
     const res: any = { statusCode: 200, body: null };
     res.status = (code: number) => { res.statusCode = code; return res; };
     res.json = (b: any) => { res.body = b; return res; };
+    return res;
   };
   let nextCalled = false;
   handler({ user: { id: "1", email: "a@b", role: "admin" } } as any, makeRes(), () => { nextCalled = true; });
