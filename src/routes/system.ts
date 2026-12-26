@@ -1,5 +1,4 @@
 import { Router } from "express";
-import { z } from "zod";
 import { pool } from "../db/pool.js";
 import { config } from "../config.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
