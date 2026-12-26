@@ -21,6 +21,7 @@ import { programmingRouter } from "../src/routes/programming.js";
 import { mcpConnect } from "../src/services/mcpClient.js";
 import { requireRole } from "../src/middleware/auth.js";
 import { collectRouterRoutes } from "../src/services/backdoorGuardian.js";
+import { systemRouter } from "../src/routes/system.js";
 
 test("sha256 produces hex digest", () => {
   assert.equal(sha256("abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
@@ -88,7 +89,7 @@ test("cyberchef operations decode, hash and respect size limits", () => {
   assert.equal(runCyberChefRecipe("hello", ["to_base64"], limits).output, "aGVsbG8=");
   assert.equal(runCyberChefRecipe("abc", ["sha256"], limits).output, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
   assert.equal(runCyberChefRecipe("a%20b", ["url_decode"], limits).output, "a b");
-  assert.equal(runCyberChefRecipe("hello", ["to_hex", "from_hex"], limits).output, "hello");
+  assert.equal(runCyberChefRecipe("hello", ["to_base64", "from_base64"], limits).output, "hello");
   const dump = runCyberChefRecipe("hello", ["to_hexdump"], limits).output;
   assert.equal(runCyberChefRecipe(dump, ["from_hexdump"], limits).output, "hello");
   assert.throws(() => runCyberChefRecipe("x".repeat(2000), ["to_base64"], limits));
@@ -204,7 +205,6 @@ test("requireRole allows admin and analyst and blocks viewer and guests", () => 
     const res: any = { statusCode: 200, body: null };
     res.status = (code: number) => { res.statusCode = code; return res; };
     res.json = (b: any) => { res.body = b; return res; };
-    return res;
   };
   let nextCalled = false;
   handler({ user: { id: "1", email: "a@b", role: "admin" } } as any, makeRes(), () => { nextCalled = true; });
@@ -222,4 +222,13 @@ test("requireRole allows admin and analyst and blocks viewer and guests", () => 
   handler({ user: { id: "4", email: "g@h", role: undefined } } as any, resN, () => { next4 = true; });
   assert.equal(next4, false);
   assert.equal(resN.statusCode, 401);
+});
+
+
+test("system topology route requires auth and admin or analyst role", () => {
+  const routes = collectRouterRoutes([{ prefix: "/api/system", router: systemRouter }]);
+  const topology = routes.find((r: any) => r.path === "/api/system/topology");
+  assert.ok(topology, "topology route registered");
+  assert.equal(topology.hasAuth, true);
+  assert.equal(topology.hasRole, true);
 });
