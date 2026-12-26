@@ -42,7 +42,6 @@ export async function isSafeUrl(raw: string): Promise<{ safe: boolean; reason?: 
   // Resolve and check IP
   try {
     const addrs = await dns.lookup(host, { all: true });
-    // recorded as a dns egress observation by callers of safeFetch? keep lightweight
     for (const a of addrs) {
       if (isPrivateIp(a.address)) {
         return { safe: false, reason: "Resolves to private IP" };
