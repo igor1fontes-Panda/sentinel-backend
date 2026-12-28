@@ -20,6 +20,7 @@ import { eventsRouter } from "./routes/events.js";
 import { authorizationsRouter } from "./routes/authorizations.js";
 import { feedsRouter } from "./routes/feeds.js";
 import { ingestRouter } from "./routes/ingest.js";
+import { startIngestScheduler, stopIngestScheduler } from "./services/ingestion.js";
 import { proxyRouter } from "./routes/proxy.js";
 import { securityToolsRouter } from "./routes/securityTools.js";
 import { backdoorGuard } from "./middleware/backdoorGuard.js";
@@ -133,10 +134,12 @@ const server = app.listen(config.port, async () => {
     logger.warn({ reason: describeDbError(err) }, "seedSources failed");
   }
   startFeedScheduler();
+  startIngestScheduler();
   startBackdoorGuardian();
 });
 
 process.on("SIGTERM", () => {
+  stopIngestScheduler();
   stopBackdoorGuardian();
   server.close(async () => {
     await pool.end();
@@ -144,6 +147,7 @@ process.on("SIGTERM", () => {
   });
 });
 process.on("SIGINT", () => {
+  stopIngestScheduler();
   stopBackdoorGuardian();
   server.close(async () => {
     await pool.end();
