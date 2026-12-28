@@ -1,0 +1,35 @@
+name: Deploy backend
+
+# Manual deploy to Render, using the RENDER_API_KEY repository secret.
+# The backend has no GitHub webhook for auto-deploy; this is the free path
+# from the repository. Start it from Actions -> Deploy backend -> Run workflow.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-backend
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to Render
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+      RENDER_SERVICE_ID: srv-dciru22vcj2c73a1ram0
+      DEPLOY_SKIP_DB_CHECK: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - name: Deploy and run the life check
+        run: node tools/deploy.mjs
