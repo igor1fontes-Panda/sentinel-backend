@@ -1,5 +1,5 @@
 # Sentinel Atlas Backend - security tools, feeds, and threat intelligence API
-# Build: docker build -f Dockerfile -t sentinel-backend .
+# Build: docker build -f deploy/backend/Dockerfile -t sentinel-backend .
 # Run:   docker run -p 3000:3000 --env-file .env sentinel-backend
 
 FROM node:24-slim AS builder
@@ -105,6 +105,6 @@ ENV CORS_ORIGINS=https://sentinel-atlas-if.freebuff.site,https://sentinel-atlas-
 ENV BACKDOOR_GUARDIAN_ENABLED=true
 ENV BACKDOOR_GUARDIAN_INTERVAL_MIN=30
 
-# Start the API server (migration runs on first start via entrypoint)
-ENTRYPOINT ["sh", "-c", "node dist/db/migrate.js; node dist/index.js"]
-CMD ["node", "dist/index.js"]
+# Apply the schema first, then start the API. The API starts only when the
+# migration succeeds (MIGRATE_STRICT=false keeps it non-fatal).
+CMD ["sh", "-c", "node dist/db/migrate.js && node dist/index.js"]
