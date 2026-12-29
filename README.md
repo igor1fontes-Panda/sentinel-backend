@@ -17,7 +17,7 @@ API do **Sentinel Atlas** (Sentinel Code / God's IF). Feeds de inteligência, OS
 - Node.js 22, TypeScript, Express.
 - PostgreSQL (Neon) com SQL em `src/db/schema.sql` e migração em `src/db/migrate.ts`.
 - JWT para sessões, helmet, CORS com allowlist, rate limit, logs de auditoria.
-- Docker (Dockerfile na raiz) para o Render.
+- Docker (`deploy/backend/Dockerfile`) para o Render.
 - Temporal (opcional) para ingestão de feeds.
 
 ## Scripts
@@ -91,7 +91,7 @@ deploy/               Dockerfile e render.yaml alternativos
 
 ## Deploy no Render
 
-1. Serviço web Docker na raiz do repo (usar `render.yaml`).
+1. Serviço web Docker na raiz do repo (`deploy/backend/Dockerfile`, ver `render.yaml`).
 2. Definir as env vars obrigatórias.
 3. A entrada corre as migrações e arranca `node dist/index.js`.
 4. Verificar `GET /api/health` com `200` e `db:true`.
