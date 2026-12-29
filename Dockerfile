@@ -102,4 +102,5 @@ ENV YARA_BIN=/usr/bin/yara
 EXPOSE 3000
 
 # Apply the repeat-safe schema first, then start the API.
-CMD ["sh", "-c", "node dist/db/migrate.js; node dist/index.js"]
+# The API starts only when the migration succeeds (MIGRATE_STRICT=false keeps it non-fatal).
+CMD ["sh", "-c", "node dist/db/migrate.js && node dist/index.js"]
