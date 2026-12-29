@@ -20,9 +20,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: package.json
-      # The repo has no committed package-lock.json yet, so install creates one.
-      - run: npm install --no-audit --no-fund
+          cache-dependency-path: package-lock.json
+      - run: npm ci --no-audit --no-fund
       # The frontend lives in a separate repo; the backend CI no longer checks those files.
       - name: Typecheck (mandatory)
         run: npm run typecheck
@@ -63,7 +62,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
       - name: Block high and critical advisories in runtime dependencies
         run: npm audit --omit=dev --audit-level=high
       - name: Build the SBOM from the lockfile
@@ -91,7 +90,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
       - run: npm run build
       - name: Start the built app (no database, production settings)
         run: |
@@ -147,7 +146,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
       - run: npm run build
       - name: Backdoor Guardian report on the real route table
         run: |
