@@ -10,7 +10,8 @@ eventsRouter.get("/events", async (req, res, next) => {
   try {
     const kind = req.query.kind as string | undefined;
     const severity = req.query.severity as string | undefined;
-    const limit = Math.min(Number(req.query.limit ?? 100), 500);
+    const rawLimit = Number(req.query.limit ?? 100);
+    const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(Math.trunc(rawLimit), 1), 500) : 100;
     const params: unknown[] = [];
     const conds: string[] = [];
     if (kind) {

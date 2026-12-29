@@ -57,7 +57,7 @@ authRouter.post("/auth/register", async (req, res, next) => {
       return;
     }
     const msg = err instanceof Error ? err.message : String(err);
-    if (msg.includes("unique")) {
+    if (/unique|duplicate key|constraint failed/i.test(msg)) {
       res.status(409).json({ error: "Email already registered" });
       return;
     }
