@@ -19,7 +19,7 @@ jobs:
   wake-and-ingest:
     name: Wake backend and trigger ingestion
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     env:
       SENTINEL_URL: https://sentinel-atlas-nedn.onrender.com
       JWT_SECRET: ${{ secrets.JWT_SECRET }}
@@ -27,14 +27,16 @@ jobs:
       - name: Wake the Render backend and check health
         run: |
           ok=0
-          for i in $(seq 1 12); do
-            code=$(curl -sS -m 60 -o health.json -w '%{http_code}' "$SENTINEL_URL/api/health" || true)
+          # The free Render instance can take minutes to wake and answers 502
+          # while it boots, so keep retrying for up to about 7 minutes.
+          for i in $(seq 1 28); do
+            code=$(curl -sS -m 30 -o health.json -w '%{http_code}' "$SENTINEL_URL/api/health" || true)
             if [ "$code" = "200" ] && jq -e '.db == true' health.json > /dev/null 2>&1; then
               ok=1
               break
             fi
             echo "attempt $i: HTTP $code, retrying"
-            sleep 10
+            sleep 15
           done
           cat health.json || true
           if [ "$ok" != "1" ]; then
