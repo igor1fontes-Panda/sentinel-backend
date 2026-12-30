@@ -19,6 +19,8 @@ import {
   voicePrimed,
   guardrailCheck,
   challengeAssistants,
+  assistantMesh,
+  decepticonPlan,
 } from "../services/assistants.js";
 import {
   listRufloAgents,
@@ -201,6 +203,10 @@ programmingRouter.get("/programming/assistants", limiter, (_req, res) => {
   res.json({ assistants: listAssistants() });
 });
 
+programmingRouter.get("/programming/assistants/mesh", limiter, (_req, res) => {
+  res.json(assistantMesh());
+});
+
 programmingRouter.get("/programming/assistants/:name", limiter, (req, res) => {
   const a = getAssistant(req.params.name);
   if (!a) {
@@ -217,6 +223,29 @@ programmingRouter.get("/programming/bot-team", limiter, (_req, res) => {
 programmingRouter.get("/programming/voice", limiter, (_req, res) => {
   res.json(voicePrimed());
 });
+
+programmingRouter.post(
+  "/programming/decepticon/plan",
+  limiter,
+  requireAuth,
+  requireRole("admin", "analyst"),
+  (req, res) => {
+    const schema = z.object({
+      objective: z.string().min(1).max(500),
+      scope: z.string().min(1).max(500),
+      authorized: z.boolean(),
+      constraints: z.string().max(500).optional(),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res
+        .status(400)
+        .json({ error: parsed.error.issues[0]?.message || "Invalid input" });
+      return;
+    }
+    res.json(decepticonPlan(parsed.data));
+  },
+);
 
 programmingRouter.post(
   "/programming/guardrail-check",
