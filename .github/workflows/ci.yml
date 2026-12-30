@@ -32,6 +32,25 @@ jobs:
       - name: Build (mandatory)
         run: npm run build
 
+  docker:
+    name: Docker build (${{ matrix.dockerfile }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        dockerfile:
+          - Dockerfile
+          - deploy/backend/Dockerfile
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the builder and runtime stages
+        run: docker build -f "${{ matrix.dockerfile }}" -t sentinel-backend:ci .
+      - name: Check curl and the HEALTHCHECK are in the runtime image
+        run: |
+          docker run --rm --entrypoint sh sentinel-backend:ci -c 'command -v curl'
+          test -n "$(docker image inspect --format '{{json .Config.Healthcheck}}' sentinel-backend:ci | grep -v null)"
+
   sast:
     name: SAST on every commit (Semgrep)
     runs-on: ubuntu-latest

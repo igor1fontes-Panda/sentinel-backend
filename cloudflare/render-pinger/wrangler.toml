@@ -1,0 +1,10 @@
+name = "sentinel-render-pinger"
+main = "src/index.js"
+compatibility_date = "2026-12-30"
+workers_dev = true
+
+[vars]
+TARGET_URL = "https://sentinel-atlas-nedn.onrender.com/api/health"
+
+[triggers]
+crons = ["*/10 * * * *"]

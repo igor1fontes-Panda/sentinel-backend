@@ -39,3 +39,9 @@ services:
         value: "true"
       - key: BACKDOOR_GUARDIAN_INTERVAL_MIN
         value: "30"
+      # Ingestion is triggered hourly by GitHub Actions (.github/workflows/ingest-cron.yml).
+      # Keep this daily in-process run only as a fallback.
+      - key: INGEST_ON_START
+        value: "false"
+      - key: INGEST_INTERVAL_MIN
+        value: "1440"

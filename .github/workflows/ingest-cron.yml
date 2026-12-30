@@ -1,25 +1,27 @@
-name: Ingest cron
+name: Ingest hourly
 
-# Keeps the free Render backend awake so its in-process ingestion scheduler runs,
-# and calls the ingest route explicitly when the JWT_SECRET repository secret is
-# set (the same value as the Render service JWT_SECRET).
+# Runs ingestion once per hour, independent of the Render process scheduler and
+# of the Cloudflare Worker that keeps the backend awake every 10 minutes.
+# It wakes the backend first when it is asleep, then calls
+# POST /api/feeds/ingest with the scheduler token.
+# Needs the Repository secret JWT_SECRET (same value as the Render service).
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "0 * * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ingest-cron
+  group: ingest-hourly
   cancel-in-progress: false
 
 jobs:
-  wake-and-ingest:
-    name: Wake backend and trigger ingestion
+  ingest:
+    name: Wake backend and run ingestion
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     env:
       SENTINEL_URL: https://sentinel-atlas-nedn.onrender.com
       JWT_SECRET: ${{ secrets.JWT_SECRET }}
@@ -27,26 +29,42 @@ jobs:
       - name: Wake the Render backend and check health
         run: |
           ok=0
-          # The free Render instance can take minutes to wake and answers 502
-          # while it boots, so keep retrying for up to about 7 minutes.
-          for i in $(seq 1 28); do
-            code=$(curl -sS -m 30 -o health.json -w '%{http_code}' "$SENTINEL_URL/api/health" || true)
-            if [ "$code" = "200" ] && jq -e '.db == true' health.json > /dev/null 2>&1; then
+          last_code=000
+          last_status=""
+          last_db=""
+          # The free Render instance sleeps when idle and answers 502 while it
+          # boots. 60 attempts, 10 seconds apart, with curl capped at 20 seconds.
+          # Each answer that arrives fast ends in about 10 minutes; the real
+          # worst case is 60 x 20 s of curl + 59 x 10 s of sleep = 1790 s
+          # (about 30 minutes). The job timeout is 40 minutes so the error below
+          # is always printed.
+          for i in $(seq 1 60); do
+            last_code=$(curl -sS -m 20 -o health.json -w '%{http_code}' "$SENTINEL_URL/api/health" || true)
+            last_status=$(jq -r '.status // empty' health.json 2>/dev/null || true)
+            last_db=$(jq -r '.db // empty' health.json 2>/dev/null || true)
+            echo "attempt $i/60: HTTP $last_code status=${last_status:-none} db=${last_db:-none}"
+            if [ "$last_code" = "200" ] && [ "$last_status" = "ok" ] && [ "$last_db" = "true" ]; then
               ok=1
               break
             fi
-            echo "attempt $i: HTTP $code, retrying"
-            sleep 15
+            if [ "$i" -lt 60 ]; then
+              sleep 10
+            fi
           done
-          cat health.json || true
           if [ "$ok" != "1" ]; then
-            echo "Backend health check failed"
+            echo "Backend health check failed after 60 attempts (about 10 minutes when answers are fast, up to 1790 s = about 30 minutes worst case): last HTTP $last_code status=${last_status:-none} db=${last_db:-none}"
+            exit 1
+          fi
+          echo "Backend is healthy: HTTP 200 status=ok db=true"
+      - name: Check scheduler secret
+        run: |
+          if [ -z "$JWT_SECRET" ]; then
+            echo "::error::Repository secret JWT_SECRET is not set. Add it in GitHub: Settings -> Secrets and variables -> Actions. Use the same value as the Render service JWT_SECRET."
             exit 1
           fi
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Trigger ingestion with the scheduler token
-        if: env.JWT_SECRET != ''
+      - name: Trigger ingestion
         run: node scripts/trigger-ingest.mjs
