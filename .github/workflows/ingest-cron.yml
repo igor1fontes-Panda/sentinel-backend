@@ -21,7 +21,7 @@ jobs:
   ingest:
     name: Wake backend and run ingestion
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     env:
       SENTINEL_URL: https://sentinel-atlas-nedn.onrender.com
       JWT_SECRET: ${{ secrets.JWT_SECRET }}
@@ -33,7 +33,11 @@ jobs:
           last_status=""
           last_db=""
           # The free Render instance sleeps when idle and answers 502 while it
-          # boots. Retry every 10 seconds for about 10 minutes (60 attempts).
+          # boots. 60 attempts, 10 seconds apart, with curl capped at 20 seconds.
+          # Each answer that arrives fast ends in about 10 minutes; the real
+          # worst case is 60 x 20 s of curl + 59 x 10 s of sleep = 1790 s
+          # (about 30 minutes). The job timeout is 40 minutes so the error below
+          # is always printed.
           for i in $(seq 1 60); do
             last_code=$(curl -sS -m 20 -o health.json -w '%{http_code}' "$SENTINEL_URL/api/health" || true)
             last_status=$(jq -r '.status // empty' health.json 2>/dev/null || true)
@@ -48,7 +52,7 @@ jobs:
             fi
           done
           if [ "$ok" != "1" ]; then
-            echo "Backend health check failed after 60 attempts (~10 minutes): last HTTP $last_code status=${last_status:-none} db=${last_db:-none}"
+            echo "Backend health check failed after 60 attempts (about 10 minutes when answers are fast, up to 1790 s = about 30 minutes worst case): last HTTP $last_code status=${last_status:-none} db=${last_db:-none}"
             exit 1
           fi
           echo "Backend is healthy: HTTP 200 status=ok db=true"
