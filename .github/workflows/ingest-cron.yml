@@ -27,22 +27,29 @@ jobs:
       - name: Wake the Render backend and check health
         run: |
           ok=0
-          # The free Render instance can take minutes to wake and answers 502
-          # while it boots, so keep retrying for up to about 7 minutes.
-          for i in $(seq 1 28); do
-            code=$(curl -sS -m 30 -o health.json -w '%{http_code}' "$SENTINEL_URL/api/health" || true)
-            if [ "$code" = "200" ] && jq -e '.db == true' health.json > /dev/null 2>&1; then
+          last_code=000
+          last_status=""
+          last_db=""
+          # The free Render instance sleeps when idle and answers 502 while it
+          # boots. Retry every 10 seconds for about 4 minutes (24 attempts).
+          for i in $(seq 1 24); do
+            last_code=$(curl -sS -m 20 -o health.json -w '%{http_code}' "$SENTINEL_URL/api/health" || true)
+            last_status=$(jq -r '.status // empty' health.json 2>/dev/null || true)
+            last_db=$(jq -r '.db // empty' health.json 2>/dev/null || true)
+            echo "attempt $i/24: HTTP $last_code status=${last_status:-none} db=${last_db:-none}"
+            if [ "$last_code" = "200" ] && [ "$last_status" = "ok" ] && [ "$last_db" = "true" ]; then
               ok=1
               break
             fi
-            echo "attempt $i: HTTP $code, retrying"
-            sleep 15
+            if [ "$i" -lt 24 ]; then
+              sleep 10
+            fi
           done
-          cat health.json || true
           if [ "$ok" != "1" ]; then
-            echo "Backend health check failed"
+            echo "Backend health check failed after 24 attempts (~4 minutes): last HTTP $last_code status=${last_status:-none} db=${last_db:-none}"
             exit 1
           fi
+          echo "Backend is healthy: HTTP 200 status=ok db=true"
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
