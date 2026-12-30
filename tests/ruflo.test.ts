@@ -14,14 +14,14 @@ test("rufloBuildStatus reports real agent counts", async () => {
   const s = await rufloBuildStatus();
   assert.equal(s.ok, true);
   assert.equal(s.bots, 7);
-  assert.equal(s.assistants, 3);
-  assert.ok(s.agents >= 11, "expected at least 11 agents");
+  assert.equal(s.assistants, 5);
+  assert.ok(s.agents >= 13, "expected at least 13 agents");
 });
 
 test("listRufloAgents computes status from real checks", async () => {
   invalidateRufloAgentCache();
   const agents = await listRufloAgents(true);
-  assert.equal(agents.length, 11);
+  assert.equal(agents.length, 13);
   const names = agents.map((a) => a.name);
   for (const n of [
     "FeedBot",
@@ -32,6 +32,9 @@ test("listRufloAgents computes status from real checks", async () => {
     "ManagerBot",
     "ScamBot",
     "Sentinel",
+    "Jarvis",
+    "Decepticon",
+    "Artemis",
   ]) {
     assert.ok(names.includes(n), `missing ${n}`);
   }
@@ -58,7 +61,7 @@ test("runRufloSwarm returns a real consensus report", async () => {
   assert.ok(report.votes.length >= 8, "expected at least 8 votes");
   assert.equal(typeof report.dbOk, "boolean");
   assert.equal(typeof report.assistantChallenge.ok, "boolean");
-  assert.equal(report.agents.length, 11);
+  assert.equal(report.agents.length, 13);
 });
 
 test("runRufloSwarm refreshes the agent cache", async () => {
@@ -82,4 +85,21 @@ test("ruflo routes are registered with correct auth", () => {
   assert.equal(agents.hasAuth, false, "agents stays public");
   assert.equal(run.hasAuth, true, "run needs auth");
   assert.equal(run.hasRole, true, "run needs role");
+});
+
+test("assistant mesh and decepticon plan routes are registered with correct auth", () => {
+  const routes = collectRouterRoutes([
+    { prefix: "/api", router: programmingRouter },
+  ]);
+  const mesh = routes.find(
+    (r) => r.path === "/api/programming/assistants/mesh",
+  );
+  const plan = routes.find(
+    (r) => r.path === "/api/programming/decepticon/plan",
+  );
+  assert.ok(mesh, "mesh route registered");
+  assert.ok(plan, "decepticon plan route registered");
+  assert.equal(mesh.hasAuth, false, "mesh stays public");
+  assert.equal(plan.hasAuth, true, "plan needs auth");
+  assert.equal(plan.hasRole, true, "plan needs role");
 });
