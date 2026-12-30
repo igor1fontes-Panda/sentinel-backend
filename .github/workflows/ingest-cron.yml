@@ -21,7 +21,7 @@ jobs:
   ingest:
     name: Wake backend and run ingestion
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       SENTINEL_URL: https://sentinel-atlas-nedn.onrender.com
       JWT_SECRET: ${{ secrets.JWT_SECRET }}
@@ -33,22 +33,22 @@ jobs:
           last_status=""
           last_db=""
           # The free Render instance sleeps when idle and answers 502 while it
-          # boots. Retry every 10 seconds for about 4 minutes (24 attempts).
-          for i in $(seq 1 24); do
+          # boots. Retry every 10 seconds for about 10 minutes (60 attempts).
+          for i in $(seq 1 60); do
             last_code=$(curl -sS -m 20 -o health.json -w '%{http_code}' "$SENTINEL_URL/api/health" || true)
             last_status=$(jq -r '.status // empty' health.json 2>/dev/null || true)
             last_db=$(jq -r '.db // empty' health.json 2>/dev/null || true)
-            echo "attempt $i/24: HTTP $last_code status=${last_status:-none} db=${last_db:-none}"
+            echo "attempt $i/60: HTTP $last_code status=${last_status:-none} db=${last_db:-none}"
             if [ "$last_code" = "200" ] && [ "$last_status" = "ok" ] && [ "$last_db" = "true" ]; then
               ok=1
               break
             fi
-            if [ "$i" -lt 24 ]; then
+            if [ "$i" -lt 60 ]; then
               sleep 10
             fi
           done
           if [ "$ok" != "1" ]; then
-            echo "Backend health check failed after 24 attempts (~4 minutes): last HTTP $last_code status=${last_status:-none} db=${last_db:-none}"
+            echo "Backend health check failed after 60 attempts (~10 minutes): last HTTP $last_code status=${last_status:-none} db=${last_db:-none}"
             exit 1
           fi
           echo "Backend is healthy: HTTP 200 status=ok db=true"
