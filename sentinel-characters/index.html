@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="punk" data-nosnippet>
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<title>Sentinel Atlas — Cyber Deck</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+<link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
+<link rel="dns-prefetch" href="https://isc.sans.edu" />
+<link rel="stylesheet" href="styles.css?v=10" />
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<link rel="manifest" href="manifest.json" />
+<link rel="apple-touch-icon" href="icon-192.png" />
+<meta name="application-name" content="Sentinel Atlas" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: blob: https://cdn.jsdelivr.net; connect-src 'self' http://localhost:* http://127.0.0.1:* https://localhost:* https://127.0.0.1:* https://sentinel-atlas-nedn.onrender.com https://*.onrender.com https://isc.sans.edu https://earthquake.usgs.gov https://recentbreaches.com https://get.geojs.io https://dns.google https://tle.ivanstanojevic.me https://en.wikipedia.org https://pt.wikipedia.org https://api.duckduckgo.com https://eonet.gsfc.nasa.gov https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co https://raw.githubusercontent.com https://cloudflareinsights.com https://api.openai.com https://api.groq.com https://openrouter.ai wss: ws://localhost:* ws://127.0.0.1:*; worker-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests" />
+<meta name="theme-color" content="#00ff9d" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <h1>SENTINEL // ATLAS</h1>
+    <span class="badge ok" id="statusBadge">ONLINE</span>
+    <div class="spacer"></div>
+    <div class="toolbar">
+      <button class="btn primary" id="installBtn" data-i18n="btn.install">INSTALL</button>
+      <button class="btn" id="voiceBtn" data-i18n="btn.voiceOn">VOICE ON</button>
+      <button class="btn" id="micBtn" data-i18n="btn.micOff">MIC OFF</button>
+      <button class="btn" id="alertBtn"><span data-i18n="btn.alerts">ALERTS</span> <span id="alertBadge" class="badge err" style="display:none">0</span></button>
+      <button class="btn auth-btn" id="googleLoginBtn" type="button" title="Sign in with Gmail or Google">SIGN IN WITH GOOGLE</button>
+      <button class="btn" id="themeBtn" data-i18n="btn.theme">THEME</button>
+      <button class="btn" id="settingsBtn" data-i18n="btn.settings">SETTINGS</button>
+      <button class="btn" id="refreshBtn" data-i18n="btn.refresh">REFRESH</button>
+    </div>
+  </div>
+
+  <div id="voiceBar" class="voice-bar" role="status" aria-live="polite" data-state="idle">
+    <span class="badge" id="voiceBarState" data-i18n="voice.stateIdle">VOICE OFF</span>
+    <span id="voiceBarText" class="voice-bar-text"></span>
+    <span id="voiceBarMsg" class="voice-bar-msg"></span>
+    <span class="voice-bar-actions">
+      <button class="btn primary" id="voiceBarStart" data-i18n="voice.start">VOICE COMMANDS</button>
+      <button class="btn danger" id="voiceBarStop" data-i18n="voice.stop">STOP</button>
+    </span>
+  </div>
+
+  <div id="alertBanner" class="alert-banner" hidden></div>
+
+  <div id="offlineBanner" class="offline-banner" hidden role="status" aria-live="polite">
+    <span data-i18n="offline.label">OFFLINE</span>
+    <span id="offlineLastSync" class="offline-last-sync"></span>
+    <button class="btn" id="offlineRetry" data-i18n="offline.retry">Tentar de novo</button>
+  </div>
+
+  <div class="groupbar" id="groupBar" role="tablist" aria-label="View groups">
+    <button class="gbtn active" data-group="overview" data-i18n="nav.overview">OVERVIEW</button>
+    <button class="gbtn" data-group="intel" data-i18n="nav.intel">INTEL</button>
+    <button class="gbtn" data-group="assist" data-i18n="nav.assist">ASSIST</button>
+    <button class="gbtn" data-group="system" data-i18n="nav.system">SYSTEM</button>
+  </div>
+  <div class="tabs" id="mainTabs">
+    <div class="tab-group active" data-group="overview">
+      <button class="tab active" data-view="dashboard" data-i18n="tab.dashboard">Dashboard</button>
+      <button class="tab" data-view="alerts" data-i18n="tab.alerts">Threat Alerts</button>
+      <button class="tab" data-view="globe" data-i18n="tab.globe">Globe Intel</button>
+      <button class="tab" data-view="mindmap" data-i18n="tab.mindmap">Live Mind Map</button>
+      <button class="tab" data-view="connectionsmap" data-i18n="tab.connectionsmap">Connections map</button>
+    </div>
+    <div class="tab-group" data-group="intel">
+      <button class="tab" data-view="live" data-i18n="tab.live">Live Intel</button>
+      <button class="tab" data-view="osint" data-i18n="tab.osint">OSINT Explorer</button>
+      <button class="tab" data-view="geo" data-i18n="tab.geo">Geo Intel</button>
+      <button class="tab" data-view="evidence" data-i18n="tab.evidence">Evidence &amp; Reports</button>
+      <button class="tab" data-view="knowledge" data-i18n="tab.knowledge">Knowledge Base</button>
+    </div>
+    <div class="tab-group" data-group="assist">
+      <button class="tab" data-view="agent" data-i18n="tab.agent">Auto Agent</button>
+      <button class="tab" data-view="analyst" data-i18n="tab.analyst">AI Analyst</button>
+      <button class="tab" data-view="buffy" data-i18n="tab.buffy">Buffy</button>
+      <button class="tab" data-view="guardian" data-i18n="tab.guardian">AI Guardian</button>
+      <button class="tab" data-view="debugger" data-i18n="tab.debugger">AI Debugger</button>
+      <button class="tab" data-view="bots" data-i18n="tab.bots">Bot Team</button>
+      <button class="tab" data-view="whatsapp" data-i18n="tab.whatsapp">WhatsApp Defense</button>
+    </div>
+    <div class="tab-group" data-group="system">
+      <button class="tab" data-view="worker" data-i18n="tab.worker">Worker &amp; Defense</button>
+      <button class="tab" data-view="manager" data-i18n="tab.manager">Ops Manager</button>
+      <button class="tab" data-view="terminal" data-i18n="tab.terminal">Terminal &amp; IDE</button>
+      <button class="tab" data-view="fieldkit" data-i18n="tab.fieldkit">Field Kit</button>
+      <button class="tab" data-view="compliance" data-i18n="tab.compliance">OWASP / NIST</button>
+      <button class="tab" data-view="locphish" data-i18n="tab.locphish">Location-Phishing Awareness</button>
+      <button class="tab" data-view="cyberskills" data-i18n="tab.cyberskills">Cyber Skills</button>
+      <button class="tab" data-view="team" data-i18n="tab.team">Team</button>
+      <button class="tab" data-view="artemis" data-i18n="tab.artemis">Artemis</button>
+      <button class="tab" data-view="securitytools" data-i18n="tab.securitytools">Security Tools</button>
+      <button class="tab" data-view="programming" data-i18n="tab.programming">Programming</button>
+      <button class="tab" data-view="command" data-i18n="tab.command">Command Center</button>
+    </div>
+  </div>
+
+  <div id="viewContainer"></div>
+</div>
+
+<!-- Settings Modal -->
+<div class="modal-backdrop" id="settingsModal">
+  <div class="modal settings-modal" role="dialog" aria-modal="true" aria-label="Settings">
+    <div class="settings-head">
+      <div>
+        <h2 style="color:var(--accent);margin:0" data-i18n="settings.title">SETTINGS</h2>
+        <p class="settings-sub">Tune the deck. Changes stay in this browser until you press SAVE.</p>
+      </div>
+      <button class="btn settings-x" id="settingsCloseX" type="button" aria-label="Close settings">×</button>
+    </div>
+    <div class="settings-search">
+      <input id="settingsSearch" type="search" placeholder="Search settings..." autocomplete="off" spellcheck="false" aria-label="Search settings" />
+      <span id="settingsSearchCount" class="settings-count"></span>
+    </div>
+    <div class="settings-layout">
+      <nav class="settings-nav" aria-label="Settings sections">
+        <button type="button" class="snav active" data-sec="appearance">Appearance</button>
+        <button type="button" class="snav" data-sec="feeds">Feeds</button>
+        <button type="button" class="snav" data-sec="defense">Defense</button>
+        <button type="button" class="snav" data-sec="osint">OSINT</button>
+        <button type="button" class="snav" data-sec="voice">Voice</button>
+        <button type="button" class="snav" data-sec="data">Data</button>
+        <button type="button" class="snav" data-sec="account">Account</button>
+      </nav>
+      <div class="settings-panes">
+        <section class="settings-section settings-pane active" data-sec="appearance">
+          <h3 data-i18n="settings.language">Language</h3>
+          <div class="settings-grid">
+            <div><label for="langSelect">Interface language</label><select id="langSelect"><option value="en">English</option><option value="pt">Português</option><option value="es">Español</option></select></div>
+            <div><label for="themeSelect" data-i18n="settings.theme">Theme</label><select id="themeSelect">
+              <option value="punk">Punk Anime Cyber (default)</option>
+              <option value="green">Fluorescent Green</option><option value="amber">Amber</option><option value="cyan">Cyan</option><option value="magenta">Magenta</option><option value="red">Red Alert</option><option value="blue">Blue Ops</option><option value="neon">Neon</option><option value="synth">Synthwave</option><option value="matrix">Matrix</option><option value="aurora">Aurora</option><option value="ember">Ember</option><option value="obsidian">Obsidian</option><option value="light">Light</option>
+            </select></div>
+          </div>
+          <div class="theme-quick" role="group" aria-label="Quick theme pick">
+            <button type="button" class="theme-chip" data-theme-pick="punk">PUNK ANIME</button>
+            <button type="button" class="theme-chip" data-theme-pick="neon">NEON</button>
+            <button type="button" class="theme-chip" data-theme-pick="synth">SYNTH</button>
+            <button type="button" class="theme-chip" data-theme-pick="matrix">MATRIX</button>
+            <button type="button" class="theme-chip" data-theme-pick="light">LIGHT</button>
+          </div>
+          <p class="settings-hint">Pick a quick chip, then press SAVE to apply. The THEME button in the top bar also opens the full picker.</p>
+        </section>
+        <section class="settings-section settings-pane" data-sec="feeds" hidden>
+          <h3 data-i18n="settings.feeds">Feed Intervals (seconds)</h3>
+          <div class="settings-grid">
+            <div><label data-i18n="label.dshield">DShield</label><input type="number" id="s-dshield" value="60" min="10" /></div>
+            <div><label data-i18n="label.usgs">USGS</label><input type="number" id="s-usgs" value="60" min="10" /></div>
+            <div><label data-i18n="label.breaches">Breaches</label><input type="number" id="s-breaches" value="60" min="10" /></div>
+            <div><label data-i18n="label.sats">Satellites</label><input type="number" id="s-sats" value="300" min="30" /></div>
+          </div>
+        </section>
+        <section class="settings-section settings-pane" data-sec="defense" hidden>
+          <h3 data-i18n="settings.defense">Defense Systems</h3>
+          <p class="settings-hint">Static mode: feed audit and Guardian run in the browser. Rate limit and SSRF settings are saved locally; the Worker enforces its own allowlist and limits.</p>
+          <div class="settings-grid">
+            <div><label data-i18n="label.voice">Jarvis voice</label><select id="s-voice"><option value="on">On</option><option value="off">Off</option></select></div>
+            <div><label data-i18n="label.ratelimit">Rate limit (req/min)</label><input type="number" id="s-ratelimit" value="120" min="10" /></div>
+            <div><label data-i18n="label.ssrf">SSRF guard</label><select id="s-ssrf"><option value="on">Enabled</option><option value="off">Disabled</option></select></div>
+            <div><label data-i18n="label.audit">Feed audit on load</label><select id="s-audit"><option value="on">Enabled</option><option value="off">Disabled</option></select></div>
+            <div><label data-i18n="label.guardian">AI Guardian</label><select id="s-guardian"><option value="on">Enabled</option><option value="off">Disabled</option></select></div>
+            <div><label data-i18n="label.selfheal">Autonomous agent self-heal</label><select id="s-selfheal"><option value="on">Enabled (every 10 min)</option><option value="off">Disabled</option></select></div>
+            <div><label data-i18n="label.swarm">Swarm teamwork sync</label><select id="s-swarm"><option value="on">Enabled (parallel, every 5 min)</option><option value="off">Disabled</option></select></div>
+            <div><label data-i18n="label.backendpoll">Backend sentinel</label><select id="s-backendpoll"><option value="on">Enabled (every 30 s)</option><option value="off">Disabled</option></select></div>
+          </div>
+        </section>
+        <section class="settings-section settings-pane" data-sec="osint" hidden>
+          <h3 data-i18n="settings.osint">OSINT Defaults</h3>
+          <div class="settings-grid">
+            <div><label data-i18n="label.ipprov">IP provider</label><select id="s-ipprov"><option value="geojs">geojs.io</option></select></div>
+            <div><label data-i18n="label.urlmethod">URL fetch method</label><select id="s-urlmethod"><option value="HEAD">HEAD</option><option value="GET">GET</option></select></div>
+          </div>
+        </section>
+        <section class="settings-section settings-pane" data-sec="voice" hidden>
+          <h3>Voice diagnostics</h3>
+          <div class="kv"><span class="k">Mic support</span><span class="v" id="vd-mic">-</span></div>
+          <div class="kv"><span class="k">Mic state</span><span class="v" id="vd-state">-</span></div>
+          <div class="kv"><span class="k">Last heard</span><span class="v" id="vd-heard">-</span></div>
+          <div class="kv"><span class="k">Secure context</span><span class="v" id="vd-secure">-</span></div>
+          <div class="kv"><span class="k">TTS support</span><span class="v" id="vd-tts">-</span></div>
+          <div class="kv"><span class="k">TTS voices</span><span class="v" id="vd-voices">-</span></div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
+            <button class="btn" id="vd-test-mic" type="button">TEST MIC</button>
+            <button class="btn" id="vd-test-tts" type="button">TEST TTS</button>
+          </div>
+          <div id="vd-msg" style="font-size:11px;color:var(--text-dim);margin-top:6px"></div>
+        </section>
+        <section class="settings-section settings-pane" data-sec="data" hidden>
+          <h3 data-i18n="settings.perf">Performance &amp; Data</h3>
+          <p class="settings-hint" data-i18n="settings.perfHint">The app loads only the view you open. The 3D globe loads on demand. Full motion uses more battery.</p>
+          <div class="settings-grid">
+            <div><label data-i18n="label.motion">Motion</label><select id="s-motion"><option value="full" data-i18n="motion.full">Full (animations on)</option><option value="reduced" data-i18n="motion.reduced">Reduced (save battery)</option></select></div>
+          </div>
+          <h3 style="margin-top:12px" data-i18n="settings.manage">App Management</h3>
+          <div class="kv"><span class="k" data-i18n="label.build">Build</span><span class="v" id="perf-version">-</span></div>
+          <div class="kv"><span class="k" data-i18n="label.storage">Local data</span><span class="v" id="perf-storage">-</span></div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
+            <button class="btn" id="cfg-export" type="button" data-i18n="btn.exportSettings">EXPORT SETTINGS</button>
+            <button class="btn" id="cfg-import-btn" type="button" data-i18n="btn.importSettings">IMPORT SETTINGS</button>
+            <input type="file" id="cfg-import" accept="application/json,.json" style="display:none" />
+            <button class="btn" id="perf-clear-cache" type="button" data-i18n="btn.clearCache">CLEAR CACHE</button>
+            <button class="btn" id="perf-view-errors" type="button" data-i18n="btn.viewErrors">VIEW ERRORS</button>
+            <button class="btn" id="perf-clear-errors" type="button" data-i18n="btn.clearErrors">CLEAR ERRORS</button>
+            <button class="btn danger" id="cfg-reset" type="button" data-i18n="btn.resetSettings">RESET SETTINGS</button>
+          </div>
+          <div id="perf-msg" style="font-size:11px;color:var(--text-dim);margin-top:6px"></div>
+        </section>
+        <section class="settings-section settings-pane" data-sec="account" hidden>
+          <h3>Account &amp; Google sign-in</h3>
+          <p class="settings-hint">Sign in with Gmail or Google through the backend. The token stays in this tab's session storage and is cleared when you sign out or close the tab.</p>
+          <div class="kv"><span class="k">Status</span><span class="v" id="settingsAccountStatus">Checking...</span></div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
+            <button class="btn primary" id="settingsGoogleBtn" type="button">SIGN IN WITH GOOGLE</button>
+          </div>
+          <p class="settings-hint" style="margin-top:8px">Backend setup: set <code>GOOGLE_CLIENT_ID</code>, <code>GOOGLE_CLIENT_SECRET</code> and <code>GOOGLE_REDIRECT_URI</code>. Authorized redirect URI: <code id="settingsGoogleRedirect">/api/auth/google/callback</code>.</p>
+          <div id="settingsAuthMsg" class="settings-hint"></div>
+        </section>
+      </div>
+    </div>
+    <div class="settings-foot">
+      <button class="btn" id="settingsCancel" type="button" data-i18n="settings.cancel">CANCEL</button>
+      <button class="btn primary" id="settingsSave" type="button" data-i18n="settings.save">SAVE</button>
+    </div>
+  </div>
+</div>
+
+<!-- First-use warning -->
+<div class="modal-backdrop" id="useWarningModal">
+  <div class="modal">
+    <h2 style="color:var(--accent);margin-top:0" data-i18n="warn.title">BEFORE YOU START</h2>
+    <p style="font-size:14px;line-height:1.6" data-i18n="warn.body">App made for security protocols and learning and information of public feed freely available online. Use it responsibly and on you own risk. This is not a hacking app but a android protection and protocols security android app. Thanks 🙏👍</p>
+    <div style="display:flex;justify-content:flex-end;margin-top:12px">
+      <button class="btn primary" id="useWarningOk" data-i18n="warn.ok">I UNDERSTAND</button>
+    </div>
+  </div>
+</div>
+
+<!-- Theme picker modal -->
+<div class="modal-backdrop" id="themeModal">
+  <div class="modal">
+    <h2 style="color:var(--accent);margin-top:0">THEME SELECTOR</h2>
+    <div class="grid" style="grid-template-columns:repeat(3,1fr)">
+      <button class="btn" data-theme="punk">Punk Anime</button>
+      <button class="btn" data-theme="green">Green</button>
+      <button class="btn" data-theme="amber">Amber</button>
+      <button class="btn" data-theme="cyan">Cyan</button>
+      <button class="btn" data-theme="magenta">Magenta</button>
+      <button class="btn" data-theme="red">Red</button>
+      <button class="btn" data-theme="blue">Blue</button>
+      <button class="btn" data-theme="neon">Neon</button>
+      <button class="btn" data-theme="synth">Synth</button>
+      <button class="btn" data-theme="matrix">Matrix</button>
+      <button class="btn" data-theme="aurora">Aurora</button>
+      <button class="btn" data-theme="ember">Ember</button>
+      <button class="btn" data-theme="obsidian">Obsidian</button>
+    <button class="btn" data-theme="light">Light</button>
+    </div>
+    <div style="text-align:right;margin-top:12px">
+      <button class="btn" id="themeClose">CLOSE</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="installHelpModal">
+  <div class="modal">
+    <h2 style="color:var(--accent);margin-top:0">INSTALL THE APP</h2>
+    <div id="installHelpDynamic" class="settings-section"></div>
+    <div class="settings-section"><h3>Chrome / Edge / Chromium (desktop)</h3><p style="font-size:12px;color:var(--text-dim)">Click the install icon in the address bar, or menu (three dots) -> Cast, save and share / Apps -> Install Sentinel Atlas. If the INSTALL button offers a prompt, press INSTALL again.</p></div>
+    <div class="settings-section"><h3>Chrome / Edge / Samsung Internet (Android)</h3><p style="font-size:12px;color:var(--text-dim)">Menu (three dots) -> Add to Home screen -> Install. The app opens full screen like a native app.</p></div>
+    <div class="settings-section"><h3>Safari (iPhone / iPad / macOS)</h3><p style="font-size:12px;color:var(--text-dim)">Tap the Share button -> Add to Home Screen -> Add. On macOS: File -> Add to Dock.</p></div>
+    <div class="settings-section"><h3>Firefox (Android / desktop)</h3><p style="font-size:12px;color:var(--text-dim)">Android: menu -> Install (or Add to Home screen). Desktop: the INSTALL button or menu -> Apps -> Install this site as an app.</p></div>
+    <p style="font-size:11px;color:var(--text-dim)">Install needs HTTPS (this site uses it). If the browser does not offer install, open the site directly in Chrome and use its menu.</p>
+    <div style="text-align:right;margin-top:12px"><button class="btn" id="installHelpClose">CLOSE</button></div>
+  </div>
+</div>
+<script src="i18n.js?v=4"></script>
+<script src="pt-ui.js?v=2"></script>
+<script src="knowledge.js?v=27"></script>
+<script src="fib-protocol.js?v=1"></script>
+<script src="defense-protocols.js?v=1"></script>
+<script src="agents.js?v=47"></script>
+<script src="mindmap.js?v=2"></script>
+<script src="voice.js?v=1"></script>
+<script src="app.js?v=74"></script>
+<script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+{
+  "version": "2025.1",
+  "standard": "OWASP Top 10:2025",
+  "asvs": "5.0.0",
+  "updated": "2026-12-22",
+  "reviewDays": 180,
+  "source": "https://owasp.org/Top10/2025/",
+  "note": "This file is data, not code. The app reads it and warns when the review date is older than reviewDays. To update the control set, edit this file, set a new updated date, bump version, and run the compliance scan again. The app never downloads or runs remote security code.",
+  "controls": [
+    { "id": "A01", "name": "Broken Access Control" },
+    { "id": "A02", "name": "Security Misconfiguration" },
+    { "id": "A03", "name": "Software Supply Chain Failures" },
+    { "id": "A04", "name": "Cryptographic Failures" },
+    { "id": "A05", "name": "Injection" },
+    { "id": "A06", "name": "Insecure Design" },
+    { "id": "A07", "name": "Authentication Failures" },
+    { "id": "A08", "name": "Software or Data Integrity Failures" },
+    { "id": "A09", "name": "Security Logging and Alerting Failures" },
+    { "id": "A10", "name": "Mishandling of Exceptional Conditions" },
+    { "id": "ASVS", "name": "Application Security Verification Standard 5.0.0" },
+    { "id": "NIST", "name": "NIST Cybersecurity Framework 2.0" }
+  ]
+}

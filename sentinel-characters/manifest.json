@@ -1,0 +1,29 @@
+{
+  "id": "/",
+  "name": "Sentinel Atlas",
+  "short_name": "Sentinel",
+  "description": "Cyber deck threat intelligence: live dashboard, Jarvis voice, Buffy, Ops Manager and 3D world globe",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#050a0e",
+  "theme_color": "#00ff9d",
+  "categories": ["security", "news", "utilities"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Dashboard", "short_name": "Dashboard", "url": "/?view=dashboard", "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Jarvis", "short_name": "Jarvis", "url": "/?view=analyst", "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Buffy", "short_name": "Buffy", "url": "/?view=buffy", "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Globe Intel", "short_name": "Globe", "url": "/?view=globe", "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Threat Alerts", "short_name": "Alerts", "url": "/?view=alerts", "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Auto Agent", "short_name": "Agent", "url": "/?view=agent", "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+  ],
+  "prefer_related_applications": false
+}
