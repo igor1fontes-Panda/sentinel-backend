@@ -13,6 +13,7 @@ import {
 import { collectRouterRoutes } from "../src/services/backdoorGuardian.js";
 import { deerFlowRouter } from "../src/routes/deerFlow.js";
 import { governanceRouter } from "../src/routes/governance.js";
+import { authRouter } from "../src/routes/auth.js";
 
 test("circuit breaker opens, half-opens one probe and closes on success", () => {
   let now = 0;
@@ -178,4 +179,19 @@ test("governance routes need auth and the kill switch needs the admin role", () 
   assert.equal(killSwitch.method, "POST");
   assert.equal(killSwitch.hasAuth, true);
   assert.equal(killSwitch.hasRole, true);
+});
+
+
+test("google auth routes are public GET routes and never public writes", () => {
+  const routes = collectRouterRoutes([{ prefix: "/api", router: authRouter }]);
+  const start = routes.find((r) => r.method === "GET" && r.path === "/api/auth/google");
+  const callback = routes.find((r) => r.method === "GET" && r.path === "/api/auth/google/callback");
+  const status = routes.find((r) => r.method === "GET" && r.path === "/api/auth/google/status");
+  assert.ok(start, "GET /api/auth/google registered");
+  assert.ok(callback, "GET /api/auth/google/callback registered");
+  assert.ok(status, "GET /api/auth/google/status registered");
+  assert.equal(start.hasAuth, false);
+  assert.equal(callback.hasAuth, false);
+  for (const r of [start, callback, status]) assert.equal(r.method, "GET", "Google auth route stays read-only");
+  assert.ok(routes.find((r) => r.method === "POST" && r.path === "/api/auth/login"), "password login route registered");
 });
