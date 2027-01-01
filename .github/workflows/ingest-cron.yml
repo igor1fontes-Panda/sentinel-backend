@@ -32,30 +32,47 @@ jobs:
           last_code=000
           last_status=""
           last_db=""
-          # The free Render instance sleeps when idle and answers 502 while it
-          # boots. 60 attempts, 10 seconds apart, with curl capped at 20 seconds.
-          # Each answer that arrives fast ends in about 10 minutes; the real
-          # worst case is 60 x 20 s of curl + 59 x 10 s of sleep = 1790 s
-          # (about 30 minutes). The job timeout is 40 minutes so the error below
-          # is always printed.
-          for i in $(seq 1 60); do
-            last_code=$(curl -sS -m 20 -o health.json -w '%{http_code}' "$SENTINEL_URL/api/health" || true)
+          last_error=""
+          attempt=0
+          delay=3
+          start=$SECONDS
+          deadline=$((start + 480))
+          # The free Render instance sleeps when idle and answers 502/503/504
+          # (or drops the connection) while it boots. Poll /api/health with a
+          # progressive backoff (3s, 8s, 13s, 18s, then 20s) until it answers
+          # HTTP 200 with status=ok and db=true, or until 480 s (8 minutes)
+          # have passed. Each curl call is capped at 15 s so the deadline is
+          # respected even when every attempt hangs.
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            attempt=$((attempt + 1))
+            remaining=$((deadline - SECONDS))
+            timeout=$((remaining < 15 ? remaining : 15))
+            if [ "$timeout" -lt 1 ]; then timeout=1; fi
+            rm -f health.json curl.err
+            last_code=$(curl -sS -m "$timeout" -o health.json -w '%{http_code}' "$SENTINEL_URL/api/health" 2>curl.err || true)
             last_status=$(jq -r '.status // empty' health.json 2>/dev/null || true)
             last_db=$(jq -r '.db // empty' health.json 2>/dev/null || true)
-            echo "attempt $i/60: HTTP $last_code status=${last_status:-none} db=${last_db:-none}"
+            elapsed=$((SECONDS - start))
             if [ "$last_code" = "200" ] && [ "$last_status" = "ok" ] && [ "$last_db" = "true" ]; then
               ok=1
+              echo "attempt $attempt (${elapsed}s): HTTP 200 status=ok db=true - backend is awake"
               break
             fi
-            if [ "$i" -lt 60 ]; then
-              sleep 10
+            if [ "$last_code" = "000" ]; then
+              last_error="network error: $(tr '\n' ' ' < curl.err 2>/dev/null | cut -c1-200)"
+            else
+              last_error="HTTP $last_code status=${last_status:-none} db=${last_db:-none}"
             fi
+            if [ -z "$last_error" ]; then last_error="unknown error"; fi
+            echo "attempt $attempt (${elapsed}s): $last_error - still waking, retry in ${delay}s"
+            if [ $((SECONDS + delay)) -ge "$deadline" ]; then break; fi
+            sleep "$delay"
+            if [ "$delay" -lt 20 ]; then delay=$((delay + 5)); fi
           done
           if [ "$ok" != "1" ]; then
-            echo "Backend health check failed after 60 attempts (about 10 minutes when answers are fast, up to 1790 s = about 30 minutes worst case): last HTTP $last_code status=${last_status:-none} db=${last_db:-none}"
+            echo "::error::Backend did not become healthy within 480s (8 minutes) after $attempt attempts; last error: ${last_error:-none}"
             exit 1
           fi
-          echo "Backend is healthy: HTTP 200 status=ok db=true"
       - name: Check scheduler secret
         run: |
           if [ -z "$JWT_SECRET" ]; then
