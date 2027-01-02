@@ -113,7 +113,7 @@ async function waitForLive(deployId, minutes) {
     const status = cur.body?.status;
     console.log("rollback status=" + status);
     if (status === "live") return true;
-    if (status && !/^(created|build_in_progress|update_in_progress|pre_deploy_in_progress)$/.test(status)) return false;
+    if (status && status !== "created" && status !== "build_in_progress" && status !== "update_in_progress" && status !== "pre_deploy_in_progress") return false;
     await sleep(pollMs);
   }
   return false;
@@ -251,7 +251,7 @@ async function main() {
     const cur = await api("/services/" + serviceId + "/deploys/" + deployId);
     status = cur.body?.status || status;
     console.log("status=" + status);
-    if (!/^(created|build_in_progress|update_in_progress|pre_deploy_in_progress)$/.test(status)) break;
+    if (status !== "created" && status !== "build_in_progress" && status !== "update_in_progress" && status !== "pre_deploy_in_progress") break;
   }
 
   if (status !== "live") {
