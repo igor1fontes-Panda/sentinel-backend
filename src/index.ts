@@ -38,6 +38,7 @@ import {
   stopBackdoorGuardian,
 } from "./services/backdoorGuardian.js";
 import { resilienceMiddleware } from "./middleware/resilience.js";
+import { startKeepAlive, stopKeepAlive } from "./keepAlive.js";
 
 // Build the real route table before serving traffic so the Backdoor Guardian can check it.
 const routeTable = collectRouterRoutes([
@@ -136,9 +137,11 @@ const server = app.listen(config.port, async () => {
   startFeedScheduler();
   startIngestScheduler();
   startBackdoorGuardian();
+  startKeepAlive();
 });
 
 process.on("SIGTERM", () => {
+  stopKeepAlive();
   stopIngestScheduler();
   stopBackdoorGuardian();
   server.close(async () => {
@@ -147,6 +150,7 @@ process.on("SIGTERM", () => {
   });
 });
 process.on("SIGINT", () => {
+  stopKeepAlive();
   stopIngestScheduler();
   stopBackdoorGuardian();
   server.close(async () => {
