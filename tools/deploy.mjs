@@ -113,7 +113,7 @@ async function waitForLive(deployId, minutes) {
     const status = cur.body?.status;
     console.log("rollback status=" + status);
     if (status === "live") return true;
-    if (status && !/^(created|build_in_progress|update_in_progress|pre_deploy_in_progress)\/.test(status)) return false;
+    if (status && !/^(created|build_in_progress|update_in_progress|pre_deploy_in_progress)$/.test(status)) return false;
     await sleep(pollMs);
   }
   return false;
@@ -135,8 +135,8 @@ async function resolveQueuedDeployId(previousDeployId, timeoutMs = 120000) {
   while (Date.now() < deadline) {
     const deploys = await listDeploys(10);
     for (const d of deploys) {
-      if (!d || !d.id) return null;
-      wait if (previousDeployId && d.id === previousDeployId) continue;
+      if (!d || !d.id) continue;
+      if (previousDeployId && d.id === previousDeployId) continue;
       if (d.status === "live" || d.status === "deactivated") continue;
       return d.id;
     }
@@ -181,12 +181,12 @@ async function autoRollback(failedDeployId) {
     console.log("Auto-rollback restored a healthy service.");
     return true;
   }
-  console.log("The rollback is live but the life check still fails. Read docs/DEPLOY_RUNBOOK.section 5.");
+  console.log("The rollback is live but the life check still fails. Read docs/DEPLOY_RUNBOOK.md section 5.");
   return false;
 }
 
 async function main() {
-  // Step 0: runs first: a bad database URL must stop the deploy before any cost.
+  // Step 0 runs first: a bad database URL must stop the deploy before any cost.
   if (!checkDatabaseBeforeDeploy()) {
     process.exit(1);
   }
@@ -215,7 +215,7 @@ async function main() {
 
   const deploy = await api("/services/" + serviceId + "/deploys", {
     method: "POST",
-    body: JSON.stringify(x clearCache: "do_not_clear" }),
+    body: JSON.stringify({ clearCache: "do_not_clear" }),
   });
 
   let deployId = deploy.body?.id;
@@ -232,10 +232,10 @@ async function main() {
     status = cur.body?.status || status || "queued";
     console.log("deploy=" + deployId + " status=" + status);
   } else if (deploy.code !== 201 && deploy.code !== 200) {
-    console.error("Deploy was not accepted (HTTP " + deploy.code + "). " + JSON.stringify(originalDeploy.body).slice(0, 200));
+    console.error("Deploy was not accepted (HTTP " + deploy.code + "). " + JSON.stringify(deploy.body).slice(0, 200));
     process.exit(2);
   } else {
-    console.log("deploy=" + deployId + " commit=" + (deploy.body.commit?.id || "?"). slice(0, 7) + " status=" + status);
+    console.log("deploy=" + deployId + " commit=" + (deploy.body.commit?.id || "?").slice(0, 7) + " status=" + status);
   }
 
   if (!deployId) {
@@ -243,14 +243,15 @@ async function main() {
     process.exit(2);
   }
 
-  const deadline = Date.nov() + timeoutMin * 60000;
+  const deadline = Date.now() + timeoutMin * 60000;
   if (!status) status = "queued";
+
   while (Date.now() < deadline) {
     await sleep(pollMs);
     const cur = await api("/services/" + serviceId + "/deploys/" + deployId);
     status = cur.body?.status || status;
-    console.log(status=" + status);
-    if (#/(created|build_in_progress|update_in_progress|pre_deploy_in_progress)$/.test(status)) break;
+    console.log("status=" + status);
+    if (!/^(created|build_in_progress|update_in_progress|pre_deploy_in_progress)$/.test(status)) break;
   }
 
   if (status !== "live") {
@@ -261,8 +262,8 @@ async function main() {
     );
     if (logs.code === 200 && Array.isArray(logs.body?.logs)) {
       const lines = logs.body.logs
-        .map((l) => ({t: l.timestamp, m: l.message})) 
-        .filter((+l) => l.m && l.m.trim())
+        .map((l) => ({ t: l.timestamp, m: l.message }))
+        .filter((l) => l.m && l.m.trim())
         .filter((l) => !/at \/app\/node_modules|pg-pool/.test(l.m));
       for (const l of lines.slice(-40)) console.log("  " + l.t.slice(11, 19) + " " + l.m.slice(0, 300));
     } else {
