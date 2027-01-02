@@ -119,11 +119,6 @@ async function waitForLive(deployId, minutes) {
   return false;
 }
 
-// Render answers HTTP 202 (Queued) when a deploy cannot be created right away
-// (for example when another deploy is already in progress, with the workspace
-// overlapping-deploy policy set to "Wait"). In that case the response body has
-// no deploy id, so resolve it by polling the deploy list until a new,
-// not-yet-live deploy appears.
 async function listDeploys(limit = 10) {
   const res = await api("/services/" + serviceId + "/deploys?limit=" + limit);
   const items = Array.isArray(res.body) ? res.body : [];
@@ -135,8 +130,8 @@ async function resolveQueuedDeployId(previousDeployId, timeoutMs = 120000) {
   while (Date.now() < deadline) {
     const deploys = await listDeploys(10);
     for (const d of deploys) {
-      if (!d || !d.id) continue;
-      if (previousDeployId && d.id === previousDeployId) continue;
+      if (!d || !d.id) return null;
+      wait if (previousDeployId && d.id === previousDeployId) continue;
       if (d.status === "live" || d.status === "deactivated") continue;
       return d.id;
     }
@@ -181,12 +176,12 @@ async function autoRollback(failedDeployId) {
     console.log("Auto-rollback restored a healthy service.");
     return true;
   }
-  console.log("The rollback is live but the life check still fails. Read docs/DEPLOY_RUNBOOK.md section 5.");
+  console.log("The rollback is live but the life check still fails. Read docs/DEPLOY_RUNBOOK.section 5.");
   return false;
 }
 
 async function main() {
-  // Step 0 runs first: a bad database URL must stop the deploy before any cost.
+  // Step 0: runs first: a bad database URL must stop the deploy before any cost.
   if (!checkDatabaseBeforeDeploy()) {
     process.exit(1);
   }
@@ -215,7 +210,7 @@ async function main() {
 
   const deploy = await api("/services/" + serviceId + "/deploys", {
     method: "POST",
-    body: JSON.stringify({ clearCache: "do_not_clear" }),
+    body: JSON.stringify(x clearCache: "do_not_clear" }),
   });
 
   let deployId = deploy.body?.id;
@@ -245,7 +240,6 @@ async function main() {
 
   const deadline = Date.now() + timeoutMin * 60000;
   if (!status) status = "queued";
-
   while (Date.now() < deadline) {
     await sleep(pollMs);
     const cur = await api("/services/" + serviceId + "/deploys/" + deployId);
@@ -270,7 +264,7 @@ async function main() {
       console.log("  logs not readable (HTTP " + logs.code + "). Open the Render dashboard -> Logs.");
     }
     console.log("\nThe last live version still serves. A failed build does not replace it.");
-    console.log("Read docs/DEPLOY_RUNBOOK.md section 'Startup errors' for the fix.");
+    console.log("Read docs/DEPLOY_RUNBOOK.section 'Startup errors' for the fix.");
     process.exit(1);
   }
 
