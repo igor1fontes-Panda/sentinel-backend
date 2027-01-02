@@ -1,1 +1,86 @@
-# One command for the deploy runbook (docs/DEPLOY_RUNBOOK.md).
+name: Ingest hourly
+
+# Runs ingestion once per hour, independent of the Render process scheduler.
+# The backend keeps itself awake every 10 minutes via its internal keep-alive
+# (src/keepAlive.ts), so it should already be warm; this workflow still wakes
+# it if it is asleep, then calls POST /api/feeds/ingest with the scheduler token.
+# Needs the Repository secret JWT_SECRET (same value as the Render service).
+on:
+  schedule:
+    - cron: "0 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ingest-hourly
+  cancel-in-progress: false
+
+jobs:
+  ingest:
+    name: Wake backend and run ingestion
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      SENTINEL_URL: https://sentinel-atlas-nedn.onrender.com
+      JWT_SECRET: ${{ secrets.JWT_SECRET }}
+    steps:
+      - name: Wake the Render backend and check health
+        run: |
+          ok=0
+          last_code=000
+          last_status=""
+          last_db=""
+          last_error=""
+          attempt=0
+          start=$SECONDS
+          deadline=$((start + 480))
+          # A sleeping free Render instance often answers an instant 502 with its
+          # loading page and does NOT start while requests are far apart (20 s or
+          # more). Tight polling (about 2 s apart) triggers the spin-up; one of
+          # the requests is then held open until the server answers. Each request
+          # may wait up to 90 s so a held wake request can finish. Stop only when
+          # /api/health answers HTTP 200 with status=ok and db=true, or when the
+          # 480 s (8 minutes) deadline ends.
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            attempt=$((attempt + 1))
+            remaining=$((deadline - SECONDS))
+            timeout=$((remaining < 90 ? remaining : 90))
+            if [ "$timeout" -lt 1 ]; then timeout=1; fi
+            rm -f health.json curl.err
+            last_code=$(curl -sS -m "$timeout" -o health.json -w '%{http_code}' "$SENTINEL_URL/api/health" 2>curl.err || true)
+            last_status=$(jq -r '.status // empty' health.json 2>/dev/null || true)
+            last_db=$(jq -r '.db // empty' health.json 2>/dev/null || true)
+            elapsed=$((SECONDS - start))
+            if [ "$last_code" = "200" ] && [ "$last_status" = "ok" ] && [ "$last_db" = "true" ]; then
+              ok=1
+              echo "attempt $attempt (${elapsed}s): HTTP 200 status=ok db=true - backend is awake"
+              break
+            fi
+            if [ "$last_code" = "000" ]; then
+              last_error="network error: $(tr '\n' ' ' < curl.err 2>/dev/null | cut -c1-200)"
+            else
+              last_error="HTTP $last_code status=${last_status:-none} db=${last_db:-none}"
+            fi
+            if [ -z "$last_error" ]; then last_error="unknown error"; fi
+            echo "attempt $attempt (${elapsed}s): $last_error - still waking, retry in 2s"
+            if [ $((SECONDS + 2)) -ge "$deadline" ]; then break; fi
+            sleep 2
+          done
+          if [ "$ok" != "1" ]; then
+            echo "::error::Backend did not become healthy within 480s (8 minutes) after $attempt attempts; last error: ${last_error:-none}"
+            exit 1
+          fi
+      - name: Check scheduler secret
+        run: |
+          if [ -z "$JWT_SECRET" ]; then
+            echo "::error::Repository secret JWT_SECRET is not set. Add it in GitHub: Settings -> Secrets and variables -> Actions. Use the same value as the Render service JWT_SECRET."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Trigger ingestion
+        run: node scripts/trigger-ingest.mjs
