@@ -31,12 +31,14 @@ const signature = createHmac("sha256", secret).update(`${header}.${payload}`).di
 const token = `${header}.${payload}.${signature}`;
 
 // The free Render instance can fall asleep again between the health check and
-// this call. Treat 502/503/504 and network errors as "still waking" and retry
-// with a progressive backoff (3s, 8s, 13s, 18s, then 20s) until 420 s (7 minutes)
-// have passed. Any other non-2xx answer (for example 401 or 500) fails at once.
+// this call. Treat 502/503/504 and network errors as "still waking": poll again
+// about 2 s apart, because Render often sends instant 502s without starting the
+// service while requests are far apart. A held request can take up to 240 s.
+// Fail at once on any other non-2xx answer (for example 401 or 500), and fail
+// when the 420 s (7 minutes) deadline ends.
 const INGEST_DEADLINE_MS = 420_000;
 const deadline = Date.now() + INGEST_DEADLINE_MS;
-let delay = 3_000;
+const retryDelayMs = 2_000;
 let attempt = 0;
 let lastError = "no attempt made";
 let res = null;
@@ -70,11 +72,10 @@ while (Date.now() < deadline) {
     lastError = `network error: ${err?.message || String(err)}`;
   }
   console.log(
-    `ingest attempt ${attempt}: ${lastError} - backend still waking, retry in ${Math.round(delay / 1000)}s`,
+    `ingest attempt ${attempt}: ${lastError} - backend still waking, retry in ${Math.round(retryDelayMs / 1000)}s`,
   );
-  if (Date.now() + delay >= deadline) break;
-  await new Promise((resolve) => setTimeout(resolve, delay));
-  delay = Math.min(delay + 5_000, 20_000);
+  if (Date.now() + retryDelayMs >= deadline) break;
+  await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
 }
 
 if (!res) {

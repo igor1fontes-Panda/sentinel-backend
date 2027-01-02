@@ -34,19 +34,19 @@ jobs:
           last_db=""
           last_error=""
           attempt=0
-          delay=3
           start=$SECONDS
           deadline=$((start + 480))
-          # The free Render instance sleeps when idle and answers 502/503/504
-          # (or drops the connection) while it boots. Poll /api/health with a
-          # progressive backoff (3s, 8s, 13s, 18s, then 20s) until it answers
-          # HTTP 200 with status=ok and db=true, or until 480 s (8 minutes)
-          # have passed. Each curl call is capped at 15 s so the deadline is
-          # respected even when every attempt hangs.
+          # A sleeping free Render instance often answers an instant 502 with its
+          # loading page and does NOT start while requests are far apart (20 s or
+          # more). Tight polling (about 2 s apart) triggers the spin-up; one of
+          # the requests is then held open until the server answers. Each request
+          # may wait up to 90 s so a held wake request can finish. Stop only when
+          # /api/health answers HTTP 200 with status=ok and db=true, or when the
+          # 480 s (8 minutes) deadline ends.
           while [ "$SECONDS" -lt "$deadline" ]; do
             attempt=$((attempt + 1))
             remaining=$((deadline - SECONDS))
-            timeout=$((remaining < 15 ? remaining : 15))
+            timeout=$((remaining < 90 ? remaining : 90))
             if [ "$timeout" -lt 1 ]; then timeout=1; fi
             rm -f health.json curl.err
             last_code=$(curl -sS -m "$timeout" -o health.json -w '%{http_code}' "$SENTINEL_URL/api/health" 2>curl.err || true)
@@ -64,10 +64,9 @@ jobs:
               last_error="HTTP $last_code status=${last_status:-none} db=${last_db:-none}"
             fi
             if [ -z "$last_error" ]; then last_error="unknown error"; fi
-            echo "attempt $attempt (${elapsed}s): $last_error - still waking, retry in ${delay}s"
-            if [ $((SECONDS + delay)) -ge "$deadline" ]; then break; fi
-            sleep "$delay"
-            if [ "$delay" -lt 20 ]; then delay=$((delay + 5)); fi
+            echo "attempt $attempt (${elapsed}s): $last_error - still waking, retry in 2s"
+            if [ $((SECONDS + 2)) -ge "$deadline" ]; then break; fi
+            sleep 2
           done
           if [ "$ok" != "1" ]; then
             echo "::error::Backend did not become healthy within 480s (8 minutes) after $attempt attempts; last error: ${last_error:-none}"
