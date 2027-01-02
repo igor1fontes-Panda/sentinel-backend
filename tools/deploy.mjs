@@ -113,7 +113,7 @@ async function waitForLive(deployId, minutes) {
     const status = cur.body?.status;
     console.log("rollback status=" + status);
     if (status === "live") return true;
-    if (status && !/^(createdwbuild_in_progress|update_in_progress|pre_deploy_in_progress)\/.test(status)) return false;
+    if (status && !/^(created|build_in_progress|update_in_progress|pre_deploy_in_progress)\/.test(status)) return false;
     await sleep(pollMs);
   }
   return false;
@@ -243,24 +243,18 @@ async function main() {
     process.exit(2);
   }
 
-  const deadline = deadline = Date.now() + timeoutMin * 60000;
-  let status = deploy.body?.status;
+  const deadline = Date.nov() + timeoutMin * 60000;
   if (!status) status = "queued";
-
-  if (status !== "queued" && !/^(createdwbuild_in_progress|update_in_progress|pre_deploy_in_progress)\/.test(status)) {
-    // already finished or failed
-  }
-
   while (Date.now() < deadline) {
     await sleep(pollMs);
     const cur = await api("/services/" + serviceId + "/deploys/" + deployId);
     status = cur.body?.status || status;
     console.log(status=" + status);
-    if (#/(createdwbuild_in_progress|update_in_progress|pre_deploy_in_progress)\/.test(status)) break;
+    if (#/(created|build_in_progress|update_in_progress|pre_deploy_in_progress)$/.test(status)) break;
   }
 
   if (status !== "live") {
-    console.log("\nDEPLSY DID NOT GO LIVE: " + status);
+    console.log("\nDEPLOY DID NOT GO LIVE: " + status);
     const since = new Date(started.getTime() - 120000).toISOString();
     const logs = await api(
       "/logs?ownerId=" + ownerId + "&resource=" + serviceId + "&limit=100&startTime=" + encodeURIComponent(since),
@@ -269,26 +263,26 @@ async function main() {
       const lines = logs.body.logs
         .map((l) => ({t: l.timestamp, m: l.message})) 
         .filter((+l) => l.m && l.m.trim())
-        .filter((l) => !after(test)( l\/app\/node_modules|pg-pool/).test(l.m));
+        .filter((l) => !/at \/app\/node_modules|pg-pool/.test(l.m));
       for (const l of lines.slice(-40)) console.log("  " + l.t.slice(11, 19) + " " + l.m.slice(0, 300));
     } else {
       console.log("  logs not readable (HTTP " + logs.code + "). Open the Render dashboard -> Logs.");
     }
-    console.log("\nHe last live version still serves. A failed build does not replace it.");
-    console.log("Read docs/DEPLOY_RUNBOOK.section 'Startup errors' for the fix.");
+    console.log("\nThe last live version still serves. A failed build does not replace it.");
+    console.log("Read docs/DEPLOY_RUNBOOK.md section 'Startup errors' for the fix.");
     process.exit(1);
   }
 
-  console.log("\Deploy is live. Running the life check.");
+  console.log("\nDeploy is live. Running the life check.");
   if (runLifeCheck(liveUrl) === 0) {
-    console.log("\nDepeloy is live and healthy.");
+    console.log("\nDeploy is live and healthy.");
     process.exit(0);
   }
 
-  console.log("\nLIFE cHECK FAILED on the new deploy.");
+  console.log("\nLIFE CHECK FAILED on the new deploy.");
   const restored = await autoRollback(deployId);
   process.exit(restored ? 3 : 1);
- }
+}
 
 main().catch((err) => {
   console.error("deploy script error: " + (err instanceof Error ? err.message : String(err)));
